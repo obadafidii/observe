@@ -4,6 +4,7 @@ from .._json import JsonWriter
 from ..metrics.family import MetricFamily
 from ..metrics.registry import RegistryChoice
 from ._files import check_text, save_text
+from ._layout import Menu, Section, job_menus
 from ._panel import Panel, PanelKind, Query, columns, write_datasource
 from ._queries import (
     instances,
@@ -46,16 +47,12 @@ struct Dashboard(Copyable):
     """
 
     var _title: String
-    var _job: String
-    var _overview: List[Panel]
-    var _traffic: List[Panel]
-    var _durations: List[Panel]
-    var _state: List[Panel]
+    var _menus: List[Menu]
+    var _sections: List[Section]
     var _custom: List[Panel]
-    var _process: List[Panel]
-    var _logs: List[Panel]
-    var _probe: String
-    """A series that every instance has, to list the jobs and instances."""
+    var _last_sections: List[Section]
+    """Those that come after the custom panels."""
+    var _has_logs: Bool
 
     def __init__(
         out self,
@@ -75,17 +72,6 @@ struct Dashboard(Copyable):
                 newer. The `Logger` needs the same name as the job.
             registry: The registry to read.
         """
-        self._title = title
-        self._job = job
-        self._overview = []
-        self._traffic = []
-        self._durations = []
-        self._state = []
-        self._custom = []
-        self._process = []
-        self._logs = _log_panels() if logs else []
-        self._probe = '__name__=~"up|target_info"'
-
         var source = registry.resolve()
         var families = source.gather()
         var names = List[String]()
@@ -94,20 +80,58 @@ struct Dashboard(Copyable):
                 names.append(family.name)
         var prefix = shared_prefix(names)
 
-        self._add_overview(families, prefix)
+        var traffic = List[Panel]()
+        var durations = List[Panel]()
+        var state = List[Panel]()
         for family in families:
             if family.name.startswith("process_"):
                 continue
             match family.type:
                 case .counter:
-                    self._traffic.append(_counter_panel(family, prefix))
+                    traffic.append(_counter_panel(family, prefix))
                 case .histogram:
-                    self._add_histogram(family, prefix)
+                    durations.extend(_histogram_panels(family, prefix))
                 case .summary:
-                    self._durations.append(_summary_panel(family, prefix))
+                    durations.append(_summary_panel(family, prefix))
                 case .gauge | .untyped:
-                    self._state.append(_gauge_panel(family, prefix))
-        self._add_process(source.names())
+                    state.append(_gauge_panel(family, prefix))
+        var process = _process_panels(source.names())
+        # A series that every instance has.
+        var probe = String('__name__=~"up|target_info"')
+        if len(process) > 0:
+            probe = '__name__="process_cpu_seconds_total"'
+
+        self._title = title
+        self._menus = job_menus(probe, job)
+        self._sections = [
+            Section("Overview", _overview_panels(families, prefix)),
+            Section("Traffic", traffic^),
+            Section("Durations and sizes", durations^),
+            Section("State", state^),
+        ]
+        self._custom = []
+        self._last_sections = [
+            Section("Logs", _log_panels() if logs else []),
+            Section("Process", process^),
+        ]
+        self._has_logs = logs
+
+    @doc_hidden
+    def __init__(
+        out self,
+        *,
+        _title: String,
+        var _menus: List[Menu],
+        var _sections: List[Section],
+        var _last_sections: List[Section],
+    ):
+        """Creates a dashboard from panels."""
+        self._title = _title
+        self._menus = _menus^
+        self._sections = _sections^
+        self._custom = []
+        self._last_sections = _last_sections^
+        self._has_logs = False
 
     def add_panel(
         mut self,
@@ -169,21 +193,11 @@ struct Dashboard(Copyable):
         json.begin_object("templating")
         json.begin_array("list")
         _write_datasource_menu(json, "datasource", "Data source", "prometheus")
-        if len(self._logs) > 0:
+        if self._has_logs:
             _write_datasource_menu(json, "logs", "Logs", "loki")
-        _write_menu(
-            json,
-            "job",
-            String(t"label_values({{{self._probe}}}, job)"),
-            self._job,
-        )
-        _write_menu(
-            json,
-            "instance",
-            String(t'label_values({{{self._probe},job=~"$job"}}, instance)'),
-            "",
-        )
-        if len(self._logs) > 0:
+        for menu in self._menus:
+            _write_menu(json, menu)
+        if self._has_logs:
             _write_search_box(json)
         json.end_array()
         json.end_object()
@@ -191,13 +205,11 @@ struct Dashboard(Copyable):
         json.begin_array("panels")
         var id = 1
         var y = 0
-        _write_section(json, "Overview", self._overview, id, y)
-        _write_section(json, "Traffic", self._traffic, id, y)
-        _write_section(json, "Durations and sizes", self._durations, id, y)
-        _write_section(json, "State", self._state, id, y)
+        for section in self._sections:
+            _write_section(json, section.name, section.panels, id, y)
         _write_section(json, "Custom", self._custom, id, y)
-        _write_section(json, "Logs", self._logs, id, y)
-        _write_section(json, "Process", self._process, id, y)
+        for section in self._last_sections:
+            _write_section(json, section.name, section.panels, id, y)
         json.end_array()
         json.end_object()
         return json^.into_string() + "\n"
@@ -232,108 +244,116 @@ struct Dashboard(Copyable):
         """
         check_text(path, self.to_json())
 
-    def _add_overview(mut self, families: List[MetricFamily], prefix: String):
-        self._overview.append(
+
+def _overview_panels(
+    families: List[MetricFamily], prefix: String
+) -> List[Panel]:
+    var out = List[Panel]()
+    out.append(
+        Panel(
+            .stat,
+            "Instances up",
+            description="How many instances Prometheus hears from.",
+            queries=[Query(instances(_scope()), "")],
+        )
+    )
+    # The first counter with a status is the best guess at the main one.
+    for family in families:
+        guard case .some(label) = status_label(family) else:
+            continue
+        out.append(
             Panel(
                 .stat,
-                "Instances up",
-                description="How many instances Prometheus hears from.",
-                queries=[Query(instances(_scope()), "")],
+                title(family.name, prefix),
+                description=family.help,
+                unit=rate_unit(family.name),
+                queries=[Query(counter_rate(family, _scope()), "")],
             )
         )
-        # The first counter with a status is the best guess at the main one.
-        for family in families:
-            guard case .some(label) = status_label(family) else:
-                continue
-            self._overview.append(
-                Panel(
-                    .stat,
-                    title(family.name, prefix),
-                    description=family.help,
-                    unit=rate_unit(family.name),
-                    queries=[Query(counter_rate(family, _scope()), "")],
-                )
-            )
-            var errors = Panel(
-                .stat,
-                "Error rate",
-                description=String(t"The share of {family.name} that failed."),
-                unit="percentunit",
-                queries=[Query(error_ratio(family, label, _scope()), "")],
-            )
-            errors.is_error_ratio = True
-            self._overview.append(errors^)
+        var errors = Panel(
+            .stat,
+            "Error rate",
+            description=String(t"The share of {family.name} that failed."),
+            unit="percentunit",
+            queries=[Query(error_ratio(family, label, _scope()), "")],
+        )
+        errors.is_error_ratio = True
+        out.append(errors^)
+        break
+    var main: Optional[Int] = None
+    for i in range(len(families)):
+        ref name = families[i].name
+        if families[i].type != .histogram or unit(name) != "s":
+            continue
+        # Prefer the one about requests, to match the panels before it.
+        if not main or "request" in name:
+            main = i
+        if "request" in name:
             break
-        var main: Optional[Int] = None
-        for i in range(len(families)):
-            ref name = families[i].name
-            if families[i].type != .histogram or unit(name) != "s":
-                continue
-            # Prefer the one about requests, to match the panels before it.
-            if not main or "request" in name:
-                main = i
-            if "request" in name:
-                break
-        if case .some(i) = main:
-            self._overview.append(
-                Panel(
-                    .stat,
-                    String(t"{title(families[i].name, prefix)}, p95"),
-                    description=_help(families[i]),
-                    unit="s",
-                    queries=[Query(quantile(families[i], 0.95, _scope()), "")],
-                )
+    if case .some(i) = main:
+        out.append(
+            Panel(
+                .stat,
+                String(t"{title(families[i].name, prefix)}, p95"),
+                description=_help(families[i]),
+                unit="s",
+                queries=[Query(quantile(families[i], 0.95, _scope()), "")],
             )
-
-    def _add_histogram(mut self, family: MetricFamily, prefix: String):
-        var name = title(family.name, prefix)
-        var percentiles = Panel(
-            .time_series,
-            name,
-            description=_help(family),
-            unit=String(unit(family.name)),
-            queries=[
-                Query(quantile(family, 0.5, _scope()), "p50"),
-                Query(quantile(family, 0.95, _scope()), "p95"),
-                Query(quantile(family, 0.99, _scope()), "p99"),
-            ],
         )
-        percentiles.is_percentiles = True
-        # The dots of the exemplars would hide lines, so only one panel has
-        # them: the split one, if there is one.
-        percentiles.has_exemplars = len(family.label_names) == 0
-        self._durations.append(percentiles^)
-        if len(family.label_names) == 0:
-            return
-        var by = _split(family)
-        var split = Panel(
-            .time_series,
-            String(t"{name}, p95 by {' and '.join(by)}"),
-            description=_help(family),
-            unit=String(unit(family.name)),
-            queries=[
-                Query(quantile(family, 0.95, _scope(), by.copy()), _legend(by))
-            ],
-        )
-        split.has_exemplars = True
-        self._durations.append(split^)
+    return out^
 
-    def _add_process(mut self, names: List[String]):
-        if "process_cpu_seconds_total" not in names:
-            return
-        self._probe = '__name__="process_cpu_seconds_total"'
-        var cpu = _scope().select("process_cpu_seconds_total")
-        var memory = _scope().select("process_resident_memory_bytes")
-        var files = _scope().select("process_open_fds")
-        var start = _scope().select("process_start_time_seconds")
-        self._process = [
-            _process_panel(
-                "CPU", "percentunit", String(t"rate({cpu}[$__rate_interval])")
-            ),
-            _process_panel("Memory", "bytes", memory),
-            _process_panel("Open file descriptors", "short", files),
-            _process_panel("Uptime", "s", String(t"time() - {start}")),
-        ]
+
+def _histogram_panels(family: MetricFamily, prefix: String) -> List[Panel]:
+    var out = List[Panel]()
+    var name = title(family.name, prefix)
+    var percentiles = Panel(
+        .time_series,
+        name,
+        description=_help(family),
+        unit=String(unit(family.name)),
+        queries=[
+            Query(quantile(family, 0.5, _scope()), "p50"),
+            Query(quantile(family, 0.95, _scope()), "p95"),
+            Query(quantile(family, 0.99, _scope()), "p99"),
+        ],
+    )
+    percentiles.is_percentiles = True
+    # The dots of the exemplars would hide lines, so only one panel has
+    # them: the split one, if there is one.
+    percentiles.has_exemplars = len(family.label_names) == 0
+    out.append(percentiles^)
+    if len(family.label_names) == 0:
+        return out^
+    var by = _split(family)
+    var split = Panel(
+        .time_series,
+        String(t"{name}, p95 by {' and '.join(by)}"),
+        description=_help(family),
+        unit=String(unit(family.name)),
+        queries=[
+            Query(quantile(family, 0.95, _scope(), by.copy()), _legend(by))
+        ],
+    )
+    split.has_exemplars = True
+    out.append(split^)
+    return out^
+
+
+def _process_panels(names: List[String]) -> List[Panel]:
+    if "process_cpu_seconds_total" not in names:
+        return []
+    var cpu = _scope().select("process_cpu_seconds_total")
+    var memory = _scope().select("process_resident_memory_bytes")
+    var files = _scope().select("process_open_fds")
+    var start = _scope().select("process_start_time_seconds")
+    return [
+        _process_panel(
+            "CPU", "percentunit", String(t"rate({cpu}[$__rate_interval])")
+        ),
+        _process_panel("Memory", "bytes", memory),
+        _process_panel("Open file descriptors", "short", files),
+        _process_panel("Uptime", "s", String(t"time() - {start}")),
+    ]
 
 
 def _process_panel(title: String, unit: String, expr: String) -> Panel:
@@ -453,7 +473,7 @@ def _gauge_panel(family: MetricFamily, prefix: String) -> Panel:
 
 def _write_section(
     mut json: JsonWriter,
-    name: StaticString,
+    name: String,
     panels: List[Panel],
     mut id: Int,
     mut y: Int,
@@ -461,7 +481,7 @@ def _write_section(
     """Writes a heading and its panels, and moves `id` and `y` past them."""
     if len(panels) == 0:
         return
-    Panel(.row, String(name)).write(json, id, 0, y, columns)
+    Panel(.row, name).write(json, id, 0, y, columns)
     id += 1
     y += 1
     var per_line = 2
@@ -503,17 +523,16 @@ def _write_search_box(mut json: JsonWriter):
     json.end_object()
 
 
-def _write_menu(
-    mut json: JsonWriter, name: StaticString, query: String, selected: String
-):
+def _write_menu(mut json: JsonWriter, menu: Menu):
+    var is_all = menu.selected.byte_length() == 0
     json.begin_object()
-    json.string("name", name)
-    json.string("label", "Job" if name == "job" else "Instance")
+    json.string("name", menu.name)
+    json.string("label", menu.label)
     json.string("type", "query")
     write_datasource(json)
     json.begin_object("query")
-    json.string("query", query)
-    json.string("refId", name)
+    json.string("query", menu.query)
+    json.string("refId", menu.name)
     json.end_object()
     json.bool("includeAll", True)
     json.string("allValue", ".+")  # Loki rejects `.*`.
@@ -522,10 +541,10 @@ def _write_menu(
     json.raw("sort", 1)
     json.begin_object("current")
     json.begin_array("text")
-    json.string("", selected if selected.byte_length() > 0 else "All")
+    json.string("", "All" if is_all else menu.selected)
     json.end_array()
     json.begin_array("value")
-    json.string("", selected if selected.byte_length() > 0 else "$__all")
+    json.string("", "$__all" if is_all else menu.selected)
     json.end_array()
     json.end_object()
     json.end_object()

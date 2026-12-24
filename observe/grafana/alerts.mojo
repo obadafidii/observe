@@ -8,23 +8,9 @@ from ..metrics.text import format_value
 from .._json import json_string
 from ._files import check_text, save_text
 from ._queries import Scope, error_ratio, quantile, status_label
+from ._rule import Rule, Severity
 from ._words import is_timestamp, pascal_case, title, unit
 from .errors import AlertError, FileError
-
-
-enum _Severity(Equatable, ImplicitlyCopyable):
-    case warning
-    case critical
-
-
-@fieldwise_init
-struct _Rule(Copyable):
-    var name: String
-    var expr: String
-    var wait: String
-    """How long the condition has to hold."""
-    var severity: _Severity
-    var summary: String
 
 
 struct AlertRules(Copyable):
@@ -53,7 +39,7 @@ struct AlertRules(Copyable):
 
     var _job: String
     var _families: List[MetricFamily]
-    var _rules: List[_Rule]
+    var _rules: List[Rule]
 
     def __init__(out self, *, job: String, registry: RegistryChoice = .default):
         """Creates the rules that need no thresholds.
@@ -71,7 +57,7 @@ struct AlertRules(Copyable):
         var up = self._scope().select("up")
         var target = self._scope().select("target_info")
         self._rules.append(
-            _Rule(
+            Rule(
                 "InstanceDown",
                 String(t"{up} == 0"),
                 "5m",
@@ -80,7 +66,7 @@ struct AlertRules(Copyable):
             )
         )
         self._rules.append(
-            _Rule(
+            Rule(
                 "JobMissing",
                 String(t"absent({up}) and absent({target})"),
                 "5m",
@@ -92,7 +78,7 @@ struct AlertRules(Copyable):
             if case .some(label) = status_label(family):
                 var ratio = error_ratio(family, label, self._scope())
                 self._rules.append(
-                    _Rule(
+                    Rule(
                         pascal_case(family.name) + "Failing",
                         String(t"{ratio} > 0.05"),
                         "10m",
@@ -106,7 +92,7 @@ struct AlertRules(Copyable):
             var open_fds = self._scope().select("process_open_fds")
             var max_fds = self._scope().select("process_max_fds")
             self._rules.append(
-                _Rule(
+                Rule(
                     "FileDescriptorsRunningOut",
                     String(t"{open_fds} / {max_fds} > 0.8"),
                     "10m",
@@ -150,7 +136,7 @@ struct AlertRules(Copyable):
             raise AlertError(.invalid_threshold, String(t"quantile {quantile}"))
         var expr = _quantile(family, quantile, self._scope())
         self._rules.append(
-            _Rule(
+            Rule(
                 pascal_case(histogram) + "Slow",
                 String(t"{expr} > {format_value(above)}"),
                 wait,
@@ -212,7 +198,7 @@ struct AlertRules(Copyable):
             )
         _check(after)
         self._rules.append(
-            _Rule(
+            Rule(
                 pascal_case(gauge) + "Stale",
                 String(
                     t"time() - {self._scope().select(gauge)} >"
@@ -297,7 +283,7 @@ struct AlertRules(Copyable):
         _check(limit)
         var sign = ">" if is_above else "<"
         self._rules.append(
-            _Rule(
+            Rule(
                 pascal_case(gauge) + ("High" if is_above else "Low"),
                 String(
                     t"{self._scope().select(gauge)} {sign} {format_value(limit)}"
