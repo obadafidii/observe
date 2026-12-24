@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/logo.svg" alt="A flame with a microscope inside" width="180">
+  <img src="docs/logo.svg" alt="A telescope made of fire" width="240">
 </p>
 
 <h1 align="center">observe</h1>
