@@ -2,12 +2,16 @@ from std.os import setenv, unsetenv
 from std.testing import TestSuite, assert_equal, assert_false, assert_raises
 from std.testing import assert_true
 
-from observe import PushError, Pusher, TraceError, Tracer
+from observe import OtlpError, PushError, Pusher, TraceError, Tracer
 from observe._http import HttpEndpoint, HttpError
-from observe.traces.tracer import _add_headers
+from observe._otlp import OtlpClient
 
 
 def _is_header_error(error: HttpError) -> Bool:
+    return error.kind == .invalid_header
+
+
+def _is_otlp_header_error(error: OtlpError) -> Bool:
     return error.kind == .invalid_header
 
 
@@ -52,14 +56,18 @@ def test_rejects_bad_headers() raises:
 
 
 def test_headers_from_the_environment() raises:
-    var endpoint = HttpEndpoint("example.com")
-    _add_headers(endpoint, " Authorization=Basic%20YTpi== , x-id = 1%2C2%,,")
+    comptime variable = "OTEL_EXPORTER_OTLP_HEADERS"
+    _ = setenv(variable, " Authorization=Basic%20YTpi== , x-id = 1%2C2%,,")
+    var client = OtlpClient(.logs, "shop", "example.com", {})
     assert_equal(
-        endpoint._headers, "Authorization: Basic YTpi==\r\nx-id: 1,2%\r\n"
+        client._endpoint._headers,
+        "Authorization: Basic YTpi==\r\nx-id: 1,2%\r\n",
     )
     for bad in ["key", "a b=c", "a=b%0d%0ac"]:
-        with assert_raises(check=_is_header_error):
-            _add_headers(endpoint, bad)
+        _ = setenv(variable, bad)
+        with assert_raises(check=_is_otlp_header_error):
+            _ = OtlpClient(.logs, "shop", "example.com", {})
+    _ = unsetenv(variable)
 
 
 def test_pusher_headers() raises:

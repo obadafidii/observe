@@ -1,9 +1,8 @@
 """The tracer, which starts traces."""
 
-from std.os import getenv
-
-from .._http import HttpEndpoint, HttpError
-from ._exporter import Exporter
+from .._exporter import Exporter
+from .._otlp import OtlpClient
+from ..errors import OtlpError
 from .context import TraceContext
 from .errors import TraceError
 from .span import Span, SpanKind
@@ -60,25 +59,11 @@ struct Tracer(ImplicitlyCopyable):
         """
         if not (sample >= 0 and sample <= 1):
             raise TraceError(.invalid_sample, String(sample))
-        var url = endpoint
-        if url.byte_length() == 0:
-            url = getenv("OTEL_EXPORTER_OTLP_ENDPOINT")
-        if url.byte_length() == 0:
-            url = "http://localhost:4318"
-        var parsed: HttpEndpoint
         try:
-            parsed = HttpEndpoint(url)
+            var client = OtlpClient(.traces, service, endpoint, headers)
+            self._exporter = Exporter(client^, service=service, noun="traces")
         except error:
-            raise TraceError(.invalid_url, error.detail)
-        try:
-            if len(headers) > 0:
-                for header in headers.items():
-                    parsed.add_header(header.key, header.value)
-            else:
-                _add_headers(parsed, getenv("OTEL_EXPORTER_OTLP_HEADERS"))
-        except error:
-            raise TraceError(.invalid_header, error.detail)
-        self._exporter = Exporter(parsed^, service)
+            raise _trace_error(error)
         self._sample = sample
 
     def span(
@@ -130,47 +115,11 @@ struct Tracer(ImplicitlyCopyable):
         return self._exporter.dropped()
 
 
-def _add_headers(mut endpoint: HttpEndpoint, list: String) raises HttpError:
-    """Adds the headers in `name=value,name=value`, whose values are encoded
-    like those in a URL."""
-    for part in list.split(","):
-        var pair = String(part.strip())
-        if pair.byte_length() == 0:
-            continue
-        guard case .some(i) = pair.find("=") else:
-            raise HttpError(
-                .invalid_header,
-                "OTEL_EXPORTER_OTLP_HEADERS has a header without a value",
-            )
-        var name = String(pair[byte=:i].strip())
-        var value = String(pair[byte = i + 1 :].strip())
-        endpoint.add_header(name, _percent_decode(value))
-
-
-def _percent_decode(text: String) -> String:
-    """Decodes `%20` and the like, and leaves what isn't valid as it is."""
-    var bytes = text.as_bytes()
-    var out = List[Byte](capacity=len(bytes))
-    var i = 0
-    while i < len(bytes):
-        if bytes[i] == Byte(ord("%")) and i + 2 < len(bytes):
-            var high = _hex_digit(bytes[i + 1])
-            var low = _hex_digit(bytes[i + 2])
-            if high >= 0 and low >= 0:
-                out.append(Byte(high * 16 + low))
-                i += 3
-                continue
-        out.append(bytes[i])
-        i += 1
-    return String(from_utf8_lossy=out)
-
-
-def _hex_digit(c: Byte) -> Int:
-    """Returns the value of a hexadecimal digit, or -1."""
-    if c >= Byte(ord("0")) and c <= Byte(ord("9")):
-        return Int(c) - ord("0")
-    if c >= Byte(ord("a")) and c <= Byte(ord("f")):
-        return Int(c) - ord("a") + 10
-    if c >= Byte(ord("A")) and c <= Byte(ord("F")):
-        return Int(c) - ord("A") + 10
-    return -1
+def _trace_error(error: OtlpError) -> TraceError:
+    match error.kind:
+        case .invalid_url:
+            return TraceError(.invalid_url, error.detail)
+        case .invalid_header:
+            return TraceError(.invalid_header, error.detail)
+        case .no_thread | .invalid_interval:
+            return TraceError(.no_thread, error.detail)

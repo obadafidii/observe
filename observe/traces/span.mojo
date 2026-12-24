@@ -4,10 +4,10 @@ from std.experimental.sync import Mutex
 from std.memory import ArcPointer
 from std.time import perf_counter_ns
 
+from .._exporter import Exporter
 from .._json import write_json_string
 from .._sys import unix_clock
 from ..value import FieldValue
-from ._exporter import Exporter
 from .context import TraceContext, _write_hex
 
 

@@ -1,7 +1,5 @@
-from std.experimental.net.blocking import TCPListener
 from std.ffi import c_int, external_call
 from std.memory import Pointer
-from std.net import Ipv4Addr, SocketAddrV4
 from std.os import setenv, unsetenv
 from std.testing import (
     TestSuite,
@@ -12,46 +10,8 @@ from std.testing import (
 )
 from std.time import sleep
 
+from collector import Collector, after
 from observe import TraceContext, TraceError, Tracer
-
-comptime _ok = 'HTTP/1.1 200 OK\r\n\r\n{"partialSuccess":{}}'
-
-
-struct Collector(Movable):
-    """A pretend collector, which answers when a test tells it to."""
-
-    var listener: TCPListener
-    var last_request: String
-
-    def __init__(out self) raises:
-        self.listener = TCPListener(
-            bind=.v4(SocketAddrV4(Ipv4Addr.localhost, 0))
-        )
-        self.last_request = ""
-
-    def url(self) raises -> String:
-        return String("http://127.0.0.1:", self.listener.local_addr().port())
-
-    def answer(self, response: String = _ok) raises -> String:
-        """Waits for a request, answers it, and returns it."""
-        var stream, _ = self.listener.accept()
-        var request = String()
-        var buffer = List[Byte](length=4096, fill=0)
-        while not request.endswith("]}]}]}"):
-            var n = stream.read(buffer)
-            assert_true(n > 0, request)
-            request.write(String(from_utf8_lossy=Span(buffer)[:n]))
-        stream.write_all(response.as_bytes())
-        return request^
-
-
-def _after(text: String, name: String) raises -> String:
-    """Returns the string value of the first JSON field called `name`."""
-    var key = String(t'"{name}":"')
-    guard case .some(start) = text.find(key) else:
-        raise Error("no ", name, " in ", text)
-    var rest = text[byte = start + key.byte_length() :]
-    return String(rest.split('"')[0])
 
 
 def test_spans() raises:
@@ -80,8 +40,8 @@ def test_spans() raises:
     var spans = body.split('{"traceId"')
     var child = String(spans[1])
     var parent = String(spans[2])
-    assert_equal(_after(child, "parentSpanId"), context.span_id())
-    assert_equal(_after(parent, "spanId"), context.span_id())
+    assert_equal(after(child, "parentSpanId"), context.span_id())
+    assert_equal(after(parent, "spanId"), context.span_id())
     assert_false("parentSpanId" in parent)
     assert_true('"name":"SELECT","kind":3' in child, child)
     assert_true('"name":"POST /orders","kind":2' in parent, parent)
@@ -94,8 +54,8 @@ def test_spans() raises:
         in parent,
         parent,
     )
-    var nanos = Int(_after(child, "endTimeUnixNano")) - Int(
-        _after(child, "startTimeUnixNano")
+    var nanos = Int(after(child, "endTimeUnixNano")) - Int(
+        after(child, "startTimeUnixNano")
     )
     assert_true(nanos >= 2_000_000 and nanos < 1_000_000_000, String(nanos))
     assert_false("status" in body)
@@ -133,8 +93,8 @@ def test_continues_a_trace() raises:
     assert_true(tracer.flush())
     assert_equal(body.count("traceId"), 1)
     assert_true('"name":"a"' in body)
-    assert_equal(_after(body, "traceId"), trace)
-    assert_equal(_after(body, "parentSpanId"), caller)
+    assert_equal(after(body, "traceId"), trace)
+    assert_equal(after(body, "parentSpanId"), caller)
 
 
 def test_sample() raises:
@@ -157,9 +117,7 @@ def test_tries_again() raises:
     tracer.span("a").end()
     var first = collector.answer("HTTP/1.1 503 Busy\r\n\r\n")
     assert_false(tracer.flush(timeout=0.01))
-    assert_equal(
-        _after(collector.answer(), "traceId"), _after(first, "traceId")
-    )
+    assert_equal(after(collector.answer(), "traceId"), after(first, "traceId"))
     assert_true(tracer.flush())
     assert_equal(tracer.dropped_spans(), 0)
 
