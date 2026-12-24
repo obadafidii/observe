@@ -26,26 +26,27 @@ def containers():
     )
 
 
-def get(url, **parameters):
+def check(name, url, find, seconds=90, **parameters):
+    """Waits until `find` finds something in the JSON that the URL answers."""
     if parameters:
         url += "?" + urllib.parse.urlencode(parameters)
-    with urllib.request.urlopen(url, timeout=10) as response:
-        return json.load(response)
-
-
-def wait_for(name, find, seconds=90):
     deadline = time.monotonic() + seconds
     while True:
+        found = None
         try:
-            found = find()
-        except urllib.error.URLError as error:
-            found, problem = None, error
-        else:
-            problem = found
+            with urllib.request.urlopen(url, timeout=10) as response:
+                answer = response.read().decode()
+            found = find(json.loads(answer))
+        except urllib.error.HTTPError as error:
+            answer = f"{error}: {error.read().decode(errors='replace')}"
+        except OSError as error:
+            answer = repr(error)
+        except (KeyError, TypeError, ValueError):
+            pass  # It isn't what `find` expects. The message below shows it.
         if found:
             print("pass", name, flush=True)
             return
-        assert time.monotonic() < deadline, f"{name}: {problem}"
+        assert time.monotonic() < deadline, f"{name}: {url} answered: {answer}"
         time.sleep(1)
 
 
@@ -61,36 +62,37 @@ def main():
     try:
         for line in demo.stdout:
             print(line, end="", flush=True)
-            if found := re.match(r"Your dashboard: (http://[^/]+)/", line):
+            if found := re.match(r"Your dashboard: (http://[^/]+)/d/([^/?]+)", line):
                 break
         else:
             raise AssertionError("the demo ended")
-        grafana = found[1]
+        grafana, uid = found.groups()
         sources = f"{grafana}/api/datasources/proxy/uid"
 
-        home = get(f"{grafana}/api/dashboards/home")
-        assert home["dashboard"]["title"] == "Shop", home
-        print("pass Grafana opens on the dashboard")
-        wait_for(
+        check(
+            "the address shows the dashboard",
+            f"{grafana}/api/dashboards/uid/{uid}",
+            lambda answer: answer["dashboard"]["title"] == "Shop"
+            and answer["dashboard"]["panels"],
+            seconds=0,
+        )
+        check(
             "metrics arrive",
-            lambda: get(
-                f"{sources}/prometheus/api/v1/query",
-                query='rate(http_request_duration_seconds_count{job="shop"}[1m]) > 0',
-            )["data"]["result"],
+            f"{sources}/prometheus/api/v1/query",
+            lambda answer: answer["data"]["result"],
+            query='rate(http_request_duration_seconds_count{job="shop"}[1m]) > 0',
         )
-        wait_for(
+        check(
             "logs arrive",
-            lambda: get(
-                f"{sources}/loki/loki/api/v1/query_range",
-                query='{service_name="shop"}',
-            )["data"]["result"],
+            f"{sources}/loki/loki/api/v1/query_range",
+            lambda answer: answer["data"]["result"],
+            query='{service_name="shop"}',
         )
-        wait_for(
+        check(
             "traces arrive",
-            lambda: get(
-                f"{sources}/tempo/api/search",
-                q='{resource.service.name="shop"}',
-            ).get("traces"),
+            f"{sources}/tempo/api/search",
+            lambda answer: answer["traces"],
+            q='{resource.service.name="shop"}',
         )
         demo.send_signal(signal.SIGINT)
         assert demo.wait(30) == 0, demo.returncode

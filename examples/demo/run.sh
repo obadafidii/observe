@@ -42,8 +42,7 @@ fi
 echo "1/2 Starting Grafana"
 # Docker picks free ports, so nothing that already runs is in the way.
 container=$(docker run --detach \
-    --publish 127.0.0.1::3000 --publish 127.0.0.1::4318 \
-    --env GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=/shop.json "$image")
+    --publish 127.0.0.1::3000 --publish 127.0.0.1::4318 "$image")
 grafana=http://$(address_of 3000)
 export OTEL_EXPORTER_OTLP_ENDPOINT
 OTEL_EXPORTER_OTLP_ENDPOINT=http://$(address_of 4318)
@@ -67,11 +66,18 @@ until [ -s shop.json ]; do
     kill -0 "$program" 2>/dev/null || fail "The program stopped."
     sleep 0.1
 done
-docker cp shop.json "$container:/shop.json" >/dev/null 2>&1 ||
-    fail "The dashboard could not be copied into the container."
+# This image lets anyone in as an admin, so it needs no password.
+status=$(printf '{"dashboard": %s, "overwrite": true}' "$(cat shop.json)" |
+    curl -sS --retry 5 --output answer --write-out '%{http_code}' \
+        --header "Content-Type: application/json" --data-binary @- \
+        "$grafana/api/dashboards/db") || true
+if [ "$status" != 200 ]; then
+    if [ -s answer ]; then cat answer >&2; echo >&2; fi
+    fail "Grafana didn't take the dashboard (HTTP status $status)."
+fi
 sleep 15  # For the first data to arrive.
 
-page="$grafana/?from=now-5m&to=now&refresh=5s"
+page="$grafana/d/observe-shop?from=now-5m&to=now&refresh=5s"
 echo
 echo "Your dashboard: $page"
 echo "Press Ctrl+C to stop."
