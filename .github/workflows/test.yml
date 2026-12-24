@@ -52,6 +52,6 @@ jobs:
       - name: Test
         # Linux's own file system is much faster than the one of Windows.
         run: |
-          cp -r . ~/mojoorb
-          cd ~/mojoorb
+          cp -r . ~/observe
+          cd ~/observe
           ~/.pixi/bin/pixi run --locked test

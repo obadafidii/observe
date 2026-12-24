@@ -4,7 +4,7 @@ A `Logger` writes one JSON object per line, to the standard output, the
 standard error or a file:
 
 ```mojo
-from mojoorb import Logger
+from observe import Logger
 
 var log = Logger("checkout")
 log.info("order placed", order_id=42, total=9.99)

@@ -3,7 +3,7 @@
 Count and time what your service does.
 
 ```mojo
-from mojoorb import CounterVec, HistogramVec, MetricsServer
+from observe import CounterVec, HistogramVec, MetricsServer
 
 def main() raises:
     var requests = CounterVec["method", "status"](

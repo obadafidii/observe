@@ -1,4 +1,4 @@
-"""Real-time heavy-traffic stress test for `mojoorb`.
+"""Real-time heavy-traffic stress test for `observe`.
 
 Simulates a busy service with concurrent worker threads recording HTTP, DB,
 gauge, summary, exemplar, and optional cardinality-churn metrics while live
@@ -25,7 +25,7 @@ from std.net import Ipv4Addr, SocketAddrV4
 from std.sys import argv
 from std.time import perf_counter_ns, sleep
 
-from mojoorb import (
+from observe import (
     CounterVec,
     Gauge,
     HistogramVec,
@@ -108,7 +108,9 @@ struct StressState(Movable):
     var worker_stats: List[WorkerStats]
     var scrape_stats: List[ScrapeStats]
 
-    def __init__(out self, config: Config, registry: Registry, port: UInt16) raises:
+    def __init__(
+        out self, config: Config, registry: Registry, port: UInt16
+    ) raises:
         self.config = config
         self.port = port
         self.registry = registry
@@ -160,9 +162,12 @@ struct StressState(Movable):
             self.scrape_stats.append(ScrapeStats())
 
     def should_stop(self) -> Bool:
-        return Atomic[UInt32].load[ordering=Ordering.relaxed](
-            Pointer(to=self._stop)
-        ) != 0
+        return (
+            Atomic[UInt32].load[ordering=Ordering.relaxed](
+                Pointer(to=self._stop)
+            )
+            != 0
+        )
 
     def request_stop(mut self):
         Atomic[UInt32].store[ordering=Ordering.relaxed](
@@ -219,9 +224,9 @@ def _worker_main(raw: _Raw) abi("C") -> Optional[_Raw]:
         var use_hot = (r % 100) < 55
         var is_slow = ((r >> 8) % 100) < 3
         var latency_s = (
-            Float64(((r >> 16) % 2000) + 100) / 1000.0
-            if is_slow
-            else Float64(((r >> 16) % 25) + 1) / 1000.0
+            Float64(((r >> 16) % 2000) + 100)
+            / 1000.0 if is_slow else Float64(((r >> 16) % 25) + 1)
+            / 1000.0
         )
         var attach_exemplar = (step % 250) == 0
 
@@ -420,7 +425,7 @@ def _parse_args() -> Config:
 def main() raises:
     var cfg = _parse_args()
     print(
-        "mojoorb stress test:",
+        "observe stress test:",
         cfg.workers,
         "workers,",
         cfg.scrapers,
@@ -612,8 +617,20 @@ def main() raises:
 
     print("\n--- Throughput ---")
     print("elapsed:         ", round(elapsed_s, 2), "s")
-    print("http requests:   ", total_requests, "(", Int(Float64(total_requests) / elapsed_s), "req/s )")
-    print("db queries:      ", total_db, "(", Int(Float64(total_db) / elapsed_s), "q/s )")
+    print(
+        "http requests:   ",
+        total_requests,
+        "(",
+        Int(Float64(total_requests) / elapsed_s),
+        "req/s )",
+    )
+    print(
+        "db queries:      ",
+        total_db,
+        "(",
+        Int(Float64(total_db) / elapsed_s),
+        "q/s )",
+    )
     print("exemplars:       ", total_exemplars)
     if cfg.churn:
         print("churn ops:       ", total_churn)

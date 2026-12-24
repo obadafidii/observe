@@ -8,7 +8,7 @@ A `Dashboard` turns every metric you have into a Grafana dashboard. Create it
 after your metrics:
 
 ```mojo
-from mojoorb import AlertRules, Dashboard
+from observe import AlertRules, Dashboard
 
 Dashboard("Checkout", job="checkout").save("checkout.json")
 ```

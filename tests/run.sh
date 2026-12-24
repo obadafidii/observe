@@ -5,7 +5,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 status=0
 
-mojo doc --diagnose-missing-doc-strings -Werror -o /dev/null mojoorb || status=1
+mojo doc --diagnose-missing-doc-strings -Werror -o /dev/null observe || status=1
 
 # The pages in docs/ have to match the docs in the code.
 python3 docs/generate.py --check || status=1

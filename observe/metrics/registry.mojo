@@ -218,12 +218,12 @@ def _new_default_registry() -> Registry:
     try:
         registry.register(ProcessCollector())
     except:
-        abort("mojoorb: cannot register the process collector")
+        abort("observe: cannot register the process collector")
     return registry
 
 
 comptime _DefaultRegistry = _Global[
-    "mojoorb_default_registry", _new_default_registry
+    "observe_default_registry", _new_default_registry
 ]
 
 
@@ -239,7 +239,7 @@ def default_registry() -> Registry:
     try:
         return _DefaultRegistry.get_or_create_ptr()[]
     except:
-        abort("mojoorb: cannot create the default registry")
+        abort("observe: cannot create the default registry")
 
 
 struct RegistryChoice(Copyable):

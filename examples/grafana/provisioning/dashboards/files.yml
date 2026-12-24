@@ -1,6 +1,6 @@
 apiVersion: 1
 providers:
-  - name: mojoorb
+  - name: observe
     type: file
     options:
       path: /dashboards

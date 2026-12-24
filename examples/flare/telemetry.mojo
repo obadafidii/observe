@@ -1,13 +1,13 @@
-"""Connects mojoorb to flare: one wrapper that measures, traces and logs a
+"""Connects `observe` to flare: one wrapper that measures, traces and logs a
 route.
 
-Copy this file into your service. mojoorb itself doesn't depend on flare.
+Copy this file into your service. `observe` itself doesn't depend on flare.
 """
 
 from std.time import perf_counter_ns
 
 from flare.http import Handler, Request, Response
-from mojoorb import CounterVec, Gauge, HistogramVec, Logger, Span, Tracer
+from observe import CounterVec, Gauge, HistogramVec, Logger, Span, Tracer
 
 
 comptime RouteHandler = def(Request, Span) raises thin -> Response

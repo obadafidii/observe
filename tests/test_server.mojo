@@ -4,7 +4,7 @@ from std.net import Ipv4Addr, SocketAddrV4
 from std.testing import TestSuite, assert_equal, assert_raises, assert_true
 from std.time import perf_counter_ns
 
-from mojoorb import Counter, MetricsServer, Registry
+from observe import Counter, MetricsServer, Registry
 
 
 def _is_address_in_use(error: IOError) -> Bool:

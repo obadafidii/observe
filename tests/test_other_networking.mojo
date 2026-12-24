@@ -1,4 +1,4 @@
-"""mojoorb has to compile beside libraries that call the C socket functions
+"""`observe` has to compile beside libraries that call the C socket functions
 themselves, such as flare. Mojo rejects a program that declares one C function
 in two ways, so this file declares `accept` the way that they do.
 """
@@ -8,7 +8,7 @@ from std.memory import Pointer
 from std.sys import CompilationTarget
 from std.testing import TestSuite, assert_equal
 
-from mojoorb import MetricsServer
+from observe import MetricsServer
 
 
 def _accept_like_flare(fd: c_int) -> c_int:

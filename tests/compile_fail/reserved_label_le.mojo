@@ -1,4 +1,4 @@
-from mojoorb import HistogramVec
+from observe import HistogramVec
 
 
 def main() raises:

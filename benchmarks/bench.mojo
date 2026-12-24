@@ -5,7 +5,7 @@ from std.ffi import c_int, external_call
 from std.memory import Pointer
 from std.time import perf_counter_ns
 
-from mojoorb import (
+from observe import (
     Counter,
     CounterVec,
     Histogram,

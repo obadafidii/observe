@@ -11,7 +11,7 @@ from std.time import sleep
 
 from flare.http import HttpServer, Request, Response, Router, not_found, ok
 from flare.net import SocketAddr
-from mojoorb import MetricsServer, Span
+from observe import MetricsServer, Span
 
 from telemetry import Telemetry
 

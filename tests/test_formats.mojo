@@ -6,7 +6,7 @@ from std.testing import (
     assert_true,
 )
 
-from mojoorb import (
+from observe import (
     Counter,
     Format,
     Histogram,

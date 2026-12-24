@@ -1,7 +1,7 @@
-mojoorb
-Copyright 2026 The mojoorb authors
+observe
+Copyright 2026 The Observe authors
 
-The table of bucket bounds in mojoorb/metrics/_native_bounds.mojo comes from
+The table of bucket bounds in observe/metrics/_native_bounds.mojo comes from
 the Prometheus Go client, https://github.com/prometheus/client_golang, under
 the Apache License 2.0:
 

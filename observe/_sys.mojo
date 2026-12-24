@@ -30,7 +30,7 @@ def random_words[count: Int]() -> Array[UInt64, count]:
     var words = Array[UInt64, count](fill=0)
     # SAFETY: `words` has room for the `count * 8` bytes that this writes.
     if external_call["getentropy", c_int](Pointer(to=words), count * 8) != 0:
-        abort("mojoorb: the system has no random numbers")
+        abort("observe: the system has no random numbers")
     return words^
 
 

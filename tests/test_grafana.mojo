@@ -8,7 +8,7 @@ from std.testing import (
     assert_true,
 )
 
-from mojoorb import (
+from observe import (
     AlertError,
     AlertRules,
     Counter,
@@ -24,8 +24,8 @@ from mojoorb import (
     Registry,
     Summary,
 )
-from mojoorb._json import JsonWriter, json_string
-from mojoorb.grafana._words import (
+from observe._json import JsonWriter, json_string
+from observe.grafana._words import (
     base_name,
     pascal_case,
     rate_unit,
@@ -167,11 +167,11 @@ def test_dashboard_settings() raises:
     )
     dashboard.add_panel("Mine", 'x{job="$job"}', unit="s", legend="{{a}}")
     var json = dashboard.to_json()
-    assert_true('"uid": "mojoorb-caf-checkout"' in json)
+    assert_true('"uid": "observe-caf-checkout"' in json)
     assert_true('"title": "Custom"' in json)
     assert_true('"expr": "x{job=\\"$job\\"}"' in json)
     var long = Dashboard("x" * 100, registry=Registry()).to_json()
-    assert_true(String(t'"uid": "mojoorb-{"x" * 30}"') in long, long)
+    assert_true(String(t'"uid": "observe-{"x" * 30}"') in long, long)
 
 
 def _alerts() raises -> AlertRules:
@@ -248,7 +248,7 @@ def _is_io(error: FileError) -> Bool:
 
 
 def test_saving_never_replaces_other_content() raises:
-    comptime path = "/tmp/mojoorb_test_dashboard.json"
+    comptime path = "/tmp/observe_test_dashboard.json"
     if exists(path):
         remove(path)
     var old = Dashboard("Old", registry=Registry())
@@ -276,7 +276,7 @@ def test_saving_never_replaces_other_content() raises:
 
 
 def test_saving_alerts() raises:
-    comptime path = "/tmp/mojoorb_test_rules.yml"
+    comptime path = "/tmp/observe_test_rules.yml"
     if exists(path):
         remove(path)
     var alerts = _alerts()

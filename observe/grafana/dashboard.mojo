@@ -151,7 +151,7 @@ struct Dashboard(Copyable):
         json.string("title", self._title)
         json.string("uid", _uid(self._title))
         json.begin_array("tags")
-        json.string("", "mojoorb")
+        json.string("", "observe")
         json.end_array()
         json.raw("schemaVersion", 41)
         json.string("refresh", "30s")
@@ -525,7 +525,7 @@ def _write_menu(
 
 def _uid(title: String) -> String:
     """Returns a stable ID of at most 40 characters, Grafana's limit."""
-    var out = String("mojoorb")
+    var out = String("observe")
     var needs_dash = True
     for c in title.lower().as_bytes():
         var is_plain = (c >= Byte(ord("a")) and c <= Byte(ord("z"))) or (

@@ -4,7 +4,7 @@ http://localhost:9091, or at the address in the first argument."""
 from std.sys import argv
 from std.time import sleep
 
-from mojoorb import Gauge, Pusher, Registry
+from observe import Gauge, Pusher, Registry
 
 
 def main() raises:

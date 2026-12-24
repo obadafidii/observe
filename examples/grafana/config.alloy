@@ -1,14 +1,14 @@
-// Sends the lines that a mojoorb `Logger` writes to Loki.
+// Sends the lines that an observe `Logger` writes to Loki.
 local.file_match "logs" {
 	path_targets = [{"__path__" = "/logs/*.log"}]
 }
 
 loki.source.file "logs" {
 	targets    = local.file_match.logs.targets
-	forward_to = [loki.process.mojoorb.receiver]
+	forward_to = [loki.process.observe.receiver]
 }
 
-loki.process "mojoorb" {
+loki.process "observe" {
 	stage.json {
 		expressions = {
 			time     = "",

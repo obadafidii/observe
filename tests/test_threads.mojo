@@ -2,7 +2,7 @@ from std.ffi import c_int, external_call
 from std.memory import Pointer
 from std.testing import TestSuite, assert_equal, assert_true
 
-from mojoorb import (
+from observe import (
     Counter,
     CounterVec,
     Gauge,

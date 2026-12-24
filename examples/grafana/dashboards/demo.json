@@ -1,8 +1,8 @@
 {
   "title": "Demo shop",
-  "uid": "mojoorb-demo-shop",
+  "uid": "observe-demo-shop",
   "tags": [
-    "mojoorb"
+    "observe"
   ],
   "schemaVersion": 41,
   "refresh": "30s",

@@ -10,10 +10,10 @@ from std.testing import (
     assert_true,
 )
 
-from mojoorb import Logger, TraceContext
-from mojoorb.logs._time import write_timestamp
+from observe import Logger, TraceContext
+from observe.logs._time import write_timestamp
 
-comptime path = "/tmp/mojoorb_test_logs.log"
+comptime path = "/tmp/observe_test_logs.log"
 
 
 def _logger() raises -> Logger:

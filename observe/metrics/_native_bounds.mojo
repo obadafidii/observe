@@ -1,5 +1,14 @@
 """The bucket bounds of native histograms."""
 
+# From the Prometheus Go client, https://github.com/prometheus/client_golang,
+# under the Apache License 2.0, with this notice:
+#
+#   Prometheus instrumentation library for Go applications
+#   Copyright 2012-2015 The Prometheus Authors
+#
+#   This product includes software developed at
+#   SoundCloud Ltd. (http://soundcloud.com/).
+
 comptime native_bounds: Array[Float64, 256] = [
     0.5,
     0.5013556375251013,

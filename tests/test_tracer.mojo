@@ -12,7 +12,7 @@ from std.testing import (
 )
 from std.time import sleep
 
-from mojoorb import TraceContext, TraceError, Tracer
+from observe import TraceContext, TraceError, Tracer
 
 comptime _ok = 'HTTP/1.1 200 OK\r\n\r\n{"partialSuccess":{}}'
 

@@ -259,7 +259,7 @@ def _send(state: _StatePtr, spans: List[String]) -> _Result:
         json_string(state[].service),
         '}},{"key":"telemetry.sdk.language","value":{"stringValue":',
         '"mojo"}},{"key":"telemetry.sdk.name","value":{"stringValue":',
-        '"mojoorb"}}]},"scopeSpans":[{"scope":{"name":"mojoorb"},"spans":[',
+        '"observe"}}]},"scopeSpans":[{"scope":{"name":"observe"},"spans":[',
     )
     for i in range(len(spans)):
         if i > 0:

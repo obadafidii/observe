@@ -1,6 +1,6 @@
 from std.testing import TestSuite, assert_equal, assert_raises, assert_true
 
-from mojoorb import (
+from observe import (
     GaugeVec,
     MetricsServer,
     PushError,

@@ -82,7 +82,7 @@ def _new_lock() -> _LockPtr:
     )
 
 
-comptime _Lock = _Global["mojoorb_log_lock", _new_lock]
+comptime _Lock = _Global["observe_log_lock", _new_lock]
 """Held while writing a line, so that lines from different threads never mix.
 Loggers can share an output without knowing it, so there's one for all."""
 
@@ -91,7 +91,7 @@ def _get_lock() -> _LockPtr:
     try:
         return _Lock.get_or_create_ptr()[]
     except:
-        abort("mojoorb: cannot create the log lock")
+        abort("observe: cannot create the log lock")
 
 
 struct Logger(Copyable):

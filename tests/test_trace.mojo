@@ -6,7 +6,7 @@ from std.testing import (
     assert_true,
 )
 
-from mojoorb import Histogram, Registry, TraceContext
+from observe import Histogram, Registry, TraceContext
 
 comptime trace_id = "4bf92f3577b34da6a3ce929d0e0e4736"
 comptime caller = "00f067aa0ba902b7"

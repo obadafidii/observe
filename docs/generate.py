@@ -4,7 +4,7 @@
     python docs/generate.py --check  fails if they're out of date
 
 Each page is the docstring of a package, followed by a reference for the names
-listed in PAGES. A name that `mojoorb` exports must be on a page or in
+listed in PAGES. A name that `observe` exports must be on a page or in
 LEFT_OUT, so that a new one can't be forgotten.
 """
 
@@ -80,7 +80,7 @@ def load():
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / "docs.json"
         subprocess.run(
-            ["mojo", "doc", "-o", str(path), "mojoorb"], cwd=ROOT, check=True
+            ["mojo", "doc", "-o", str(path), "observe"], cwd=ROOT, check=True
         )
         root = json.loads(path.read_text())["decl"]
     names = {}
@@ -98,8 +98,8 @@ def load():
 
 
 def exports():
-    """Returns the names that `mojoorb` exports."""
-    source = (ROOT / "mojoorb/__init__.mojo").read_text()
+    """Returns the names that `observe` exports."""
+    source = (ROOT / "observe/__init__.mojo").read_text()
     found = []
     for names in re.findall(r"^from \S+ import (\([^)]*\)|.+)", source, re.M):
         found += re.findall(r"\w+", names)

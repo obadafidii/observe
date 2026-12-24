@@ -1,4 +1,4 @@
-from mojoorb import CounterVec
+from observe import CounterVec
 
 
 def main() raises:

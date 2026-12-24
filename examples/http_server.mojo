@@ -10,7 +10,7 @@ from std.random import random_float64, random_si64
 from std.sys import argv
 from std.time import perf_counter_ns, sleep
 
-from mojoorb import (
+from observe import (
     AlertRules,
     CounterVec,
     Dashboard,

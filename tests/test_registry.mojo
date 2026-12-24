@@ -6,7 +6,7 @@ from std.testing import (
     assert_true,
 )
 
-from mojoorb import (
+from observe import (
     Collector,
     Counter,
     Gauge,
@@ -18,8 +18,8 @@ from mojoorb import (
     Registry,
     default_registry,
 )
-from mojoorb.metrics._names import is_valid_label_name, is_valid_metric_name
-from mojoorb.metrics.text import format_value
+from observe.metrics._names import is_valid_label_name, is_valid_metric_name
+from observe.metrics.text import format_value
 
 
 def test_names() raises:

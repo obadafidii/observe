@@ -8,7 +8,7 @@ from std.testing import (
 )
 from std.time import sleep
 
-from mojoorb import (
+from observe import (
     Counter,
     CounterVec,
     Gauge,

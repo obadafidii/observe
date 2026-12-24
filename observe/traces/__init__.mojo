@@ -4,7 +4,7 @@ A trace shows where the time went inside one request, even across services.
 It's made of spans, which are timed pieces of work:
 
 ```mojo
-from mojoorb import Tracer
+from observe import Tracer
 
 var tracer = Tracer("checkout")
 

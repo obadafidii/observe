@@ -3,7 +3,7 @@
 Observability for Mojo services in one package: Prometheus metrics, structured logs, traces, and the Grafana dashboards and alerts to go with them. It needs nothing beyond the standard library.
 
 ```mojo
-from mojoorb import CounterVec, HistogramVec, MetricsServer
+from observe import CounterVec, HistogramVec, MetricsServer
 
 def main() raises:
     var requests = CounterVec["method", "status"](
@@ -38,7 +38,7 @@ requests.labels("GET").inc()  # error: wrong number of label values
 They're connected: click a slow request on a dashboard to see its trace, and from there its logs.
 
 ```mojo
-from mojoorb import AlertRules, Dashboard, Logger, Tracer
+from observe import AlertRules, Dashboard, Logger, Tracer
 
 var log = Logger("checkout")
 var tracer = Tracer("checkout")
@@ -61,7 +61,7 @@ pixi run mojo run -I . examples/http_server.mojo  # leave this running
 docker compose -f examples/grafana/docker-compose.yml up
 ```
 
-Open http://localhost:3000/d/mojoorb-demo-shop. Each dot on "HTTP request duration, p95 by method" is a request: click it, then "Trace of this request" to see where its time went, or "Logs of this request". To write the dashboard and alerts again after changing the metrics, add `generate` to the first command.
+Open http://localhost:3000/d/observe-demo-shop. Each dot on "HTTP request duration, p95 by method" is a request: click it, then "Trace of this request" to see where its time went, or "Logs of this request". To write the dashboard and alerts again after changing the metrics, add `generate` to the first command.
 
 ## Errors
 
