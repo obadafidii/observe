@@ -1,0 +1,43 @@
+groups:
+  - name: "max"
+    rules:
+      - alert: InstanceDown
+        expr: "up{job=\"max\"} == 0"
+        for: 5m
+        labels:
+          severity: critical
+          service: "max"
+        annotations:
+          summary: "{{ $labels.instance }} can't be scraped"
+      - alert: JobMissing
+        expr: "absent(up{job=\"max\"}) and absent(target_info{job=\"max\"})"
+        for: 5m
+        labels:
+          severity: critical
+          service: "max"
+        annotations:
+          summary: "Prometheus has no instances of max"
+      - alert: MaxRequestsFailing
+        expr: "(sum(rate(max_request_count_total{job=\"max\",code=~\"5..\"}[5m]) or rate(maxserve_request_count_total{job=\"max\",code=~\"5..\"}[5m])) or vector(0)) / sum(rate(max_request_count_total{job=\"max\"}[5m]) or rate(maxserve_request_count_total{job=\"max\"}[5m])) > 0.05"
+        for: 10m
+        labels:
+          severity: critical
+          service: "max"
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of the requests to MAX fail"
+      - alert: MaxKvCacheFull
+        expr: "sum(rate(max_cache_preemption_count_total{job=\"max\"}[5m]) or rate(maxserve_cache_preemption_count_total{job=\"max\"}[5m])) > 0"
+        for: 10m
+        labels:
+          severity: warning
+          service: "max"
+        annotations:
+          summary: "MAX stops requests to make room in its KV cache. Send fewer at a time, or give the cache more memory"
+      - alert: MaxFirstTokenSlow
+        expr: "histogram_quantile(0.95, sum by (le) (rate(max_time_to_first_token_milliseconds_bucket{job=\"max\"}[5m]) or rate(maxserve_time_to_first_token_milliseconds_bucket{job=\"max\"}[5m]))) > 2000.0"
+        for: 10m
+        labels:
+          severity: warning
+          service: "max"
+        annotations:
+          summary: "5% of the answers from MAX take more than 2.0 s to start"

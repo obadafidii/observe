@@ -23,6 +23,8 @@ from observe import (
     ProcessCollector,
     Registry,
     Summary,
+    max_alerts,
+    max_dashboard,
 )
 from observe._json import JsonWriter, json_string
 from observe.grafana._words import (
@@ -328,6 +330,27 @@ def test_only_one_panel_has_exemplars() raises:
     var r = Registry()
     _ = HistogramVec["a"]("x_seconds", "Help.", registry=r)
     assert_equal(_json(r).count('"exemplar": true'), 1)
+
+
+def test_max() raises:
+    var dashboard = max_dashboard(title="Models", job="chat")
+    dashboard.add_panel("Mine", "my_metric")
+    var json = dashboard.to_json()
+    assert_true('"uid": "observe-models"' in json, json)
+    assert_true('"chat"' in json)
+    # Your own panels come before the details of the engine.
+    var mine = json.find('"title": "Mine"').value()
+    assert_true(json.find('"title": "GPUs"').value() < mine)
+    assert_true(json.find('"title": "Batches and KV').value() > mine)
+    # MAX's metrics have other names since 26.8.
+    assert_true("rate(max_request_count_total{" in json)
+    assert_true("rate(maxserve_request_count_total{" in json)
+
+    var alerts = max_alerts(job="chat").to_yaml()
+    assert_true("MaxRequestsFailing" in alerts and "JobMissing" in alerts)
+    assert_false("MaxFirstTokenSlow" in alerts)
+    alerts = max_alerts(job="chat", first_token=1.5).to_yaml()
+    assert_true("> 1500.0" in alerts and "more than 1.5 s" in alerts, alerts)
 
 
 def main() raises:

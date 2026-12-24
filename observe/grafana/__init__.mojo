@@ -66,6 +66,13 @@ fails with `checkout.json is out of date (from line 212): generate it again`.
 the service, with a search box. Name the logger after the Prometheus job, so
 that it finds them. This needs Loki 3 or newer.
 
+## MAX
+
+`max_dashboard()` and `max_alerts()` are for MAX, Modular's server for AI
+models: the time to the first token, tokens per second, errors, requests that
+wait, the KV cache, and the GPUs. The folder [max](../max) has both ready to
+use, without writing Mojo.
+
 ## Scraped or sent
 
 The same dashboards and alerts work whether Prometheus scrapes your service or
@@ -77,3 +84,4 @@ service that sends, `JobMissing` tells you when the last instance is gone.
 from .alerts import AlertRules
 from .dashboard import Dashboard
 from .errors import AlertError, AlertErrorKind, FileError, FileErrorKind
+from .max import max_alerts, max_dashboard

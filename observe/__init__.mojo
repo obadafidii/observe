@@ -8,6 +8,8 @@ from .grafana import (
     Dashboard,
     FileError,
     FileErrorKind,
+    max_alerts,
+    max_dashboard,
 )
 from .logs import Logger, LogLevel, LogStream
 from .metrics import (

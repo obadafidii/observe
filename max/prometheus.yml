@@ -1,0 +1,16 @@
+global:
+  scrape_interval: 15s
+
+rule_files: [alerts.yml]
+
+scrape_configs:
+  # `max serve` on this computer. For others, list their addresses.
+  - job_name: max
+    static_configs:
+      - targets: [host.docker.internal:8001]
+
+  # NVIDIA's DCGM exporter on port 9400, and AMD's Device Metrics Exporter on
+  # port 5000. It doesn't matter if they don't run.
+  - job_name: gpu
+    static_configs:
+      - targets: [host.docker.internal:9400, host.docker.internal:5000]

@@ -33,7 +33,7 @@ PAGES = [
         "dashboards.md",
         "Dashboards and alerts",
         "grafana",
-        """Dashboard AlertRules AlertError AlertErrorKind FileError
+        """Dashboard AlertRules max_dashboard max_alerts AlertError AlertErrorKind FileError
         FileErrorKind""",
     ),
     ("logs.md", "Logs", "logs", "Logger LogLevel LogStream FieldValue"),

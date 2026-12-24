@@ -68,6 +68,13 @@ fails with `checkout.json is out of date (from line 212): generate it again`.
 the service, with a search box. Name the logger after the Prometheus job, so
 that it finds them. This needs Loki 3 or newer.
 
+## MAX
+
+`max_dashboard()` and `max_alerts()` are for MAX, Modular's server for AI
+models: the time to the first token, tokens per second, errors, requests that
+wait, the KV cache, and the GPUs. The folder [max](../max) has both ready to
+use, without writing Mojo.
+
 ## Scraped or sent
 
 The same dashboards and alerts work whether Prometheus scrapes your service or
@@ -316,6 +323,50 @@ generate the file for.
 - `path`: The file.
 
 **Raises:** if the file is missing, differs or can't be read.
+
+### `max_dashboard()`
+
+```mojo
+max_dashboard(*, title: String = "MAX", job: String = "") -> Dashboard
+```
+
+Returns a dashboard for `max serve`, and for the GPUs it runs on.
+
+It shows how fast answers start and continue, tokens per second, errors,
+how many requests run and wait, batches, the KV cache, and the GPUs. MAX
+serves these metrics on port 8001, and Prometheus has to scrape them. The
+GPU panels need NVIDIA's DCGM exporter or AMD's Device Metrics Exporter.
+
+```mojo
+max_dashboard(job="max").save("max.json")
+```
+
+This is also ready to use, without Mojo, in the folder
+[max](https://github.com/obadafidii/observe/tree/main/max).
+
+- `title`: The dashboard's title.
+- `job`: The Prometheus job to show at first, or empty for all.
+
+### `max_alerts()`
+
+```mojo
+max_alerts(*, job: String, first_token: Float64 = 0) -> AlertRules
+```
+
+Returns alerts for `max serve`.
+
+- An instance is down, or the whole job is missing.
+- More than 5% of the requests fail with a 5xx status.
+- Requests lose their place in the KV cache for lack of room, which wastes
+  work. This one needs `max serve --legacy`.
+- The first token takes too long, if you set a limit.
+
+```mojo
+max_alerts(job="max", first_token=2).save("max.rules.yml")
+```
+
+- `job`: The name of MAX's job in Prometheus.
+- `first_token`: The most seconds that 95% of the answers may take to start, or 0 for no such alert.
 
 ### `AlertError`
 

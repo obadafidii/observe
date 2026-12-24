@@ -1,0 +1,233 @@
+# HELP target_info Target metadata
+# TYPE target_info gauge
+target_info{service_name="unknown_service",telemetry_sdk_language="python",telemetry_sdk_name="opentelemetry",telemetry_sdk_version="1.35.0"} 1.0
+# HELP maxserve_pipeline_load_total Pipelines loaded for each model.
+# TYPE maxserve_pipeline_load_total counter
+maxserve_pipeline_load_total{model="Qwen/Qwen3-8B"} 1.0
+# HELP maxserve_num_requests_running Requests currently being processed.
+# TYPE maxserve_num_requests_running gauge
+maxserve_num_requests_running 1.0
+# HELP maxserve_request_count_total Total API requests since server start. Liveness and observability endpoints (/health, /version, /ping and /metrics) are excluded.
+# TYPE maxserve_request_count_total counter
+maxserve_request_count_total{code="200",path="/v1/chat/completions"} 449.0
+maxserve_request_count_total{code="500",path="/v1/chat/completions"} 12.0
+# HELP maxserve_time_to_first_token_milliseconds Time to first token (TTFT). Measured from when the server received the request, so it includes request parsing, validation, media resolution, tokenization, queueing, and prefill.
+# TYPE maxserve_time_to_first_token_milliseconds histogram
+maxserve_time_to_first_token_milliseconds_bucket{le="0.0"} 0.0
+maxserve_time_to_first_token_milliseconds_bucket{le="5.0"} 0.0
+maxserve_time_to_first_token_milliseconds_bucket{le="10.0"} 0.0
+maxserve_time_to_first_token_milliseconds_bucket{le="25.0"} 1.0
+maxserve_time_to_first_token_milliseconds_bucket{le="50.0"} 11.0
+maxserve_time_to_first_token_milliseconds_bucket{le="75.0"} 49.0
+maxserve_time_to_first_token_milliseconds_bucket{le="100.0"} 118.0
+maxserve_time_to_first_token_milliseconds_bucket{le="250.0"} 379.0
+maxserve_time_to_first_token_milliseconds_bucket{le="500.0"} 453.0
+maxserve_time_to_first_token_milliseconds_bucket{le="750.0"} 460.0
+maxserve_time_to_first_token_milliseconds_bucket{le="1000.0"} 461.0
+maxserve_time_to_first_token_milliseconds_bucket{le="2500.0"} 461.0
+maxserve_time_to_first_token_milliseconds_bucket{le="5000.0"} 461.0
+maxserve_time_to_first_token_milliseconds_bucket{le="7500.0"} 461.0
+maxserve_time_to_first_token_milliseconds_bucket{le="10000.0"} 461.0
+maxserve_time_to_first_token_milliseconds_bucket{le="+Inf"} 461.0
+maxserve_time_to_first_token_milliseconds_count 461.0
+maxserve_time_to_first_token_milliseconds_sum 81222.41784076397
+# HELP maxserve_request_time_milliseconds Total time spent handling a request, measured from the HTTP middleware receiving it to the response completing: request parsing, validation, queueing, model execution and response generation.
+# TYPE maxserve_request_time_milliseconds histogram
+maxserve_request_time_milliseconds_bucket{le="0.0",path="/v1/chat/completions"} 0.0
+maxserve_request_time_milliseconds_bucket{le="5.0",path="/v1/chat/completions"} 0.0
+maxserve_request_time_milliseconds_bucket{le="10.0",path="/v1/chat/completions"} 0.0
+maxserve_request_time_milliseconds_bucket{le="25.0",path="/v1/chat/completions"} 0.0
+maxserve_request_time_milliseconds_bucket{le="50.0",path="/v1/chat/completions"} 0.0
+maxserve_request_time_milliseconds_bucket{le="75.0",path="/v1/chat/completions"} 0.0
+maxserve_request_time_milliseconds_bucket{le="100.0",path="/v1/chat/completions"} 0.0
+maxserve_request_time_milliseconds_bucket{le="250.0",path="/v1/chat/completions"} 0.0
+maxserve_request_time_milliseconds_bucket{le="500.0",path="/v1/chat/completions"} 0.0
+maxserve_request_time_milliseconds_bucket{le="750.0",path="/v1/chat/completions"} 0.0
+maxserve_request_time_milliseconds_bucket{le="1000.0",path="/v1/chat/completions"} 118.0
+maxserve_request_time_milliseconds_bucket{le="2500.0",path="/v1/chat/completions"} 461.0
+maxserve_request_time_milliseconds_bucket{le="5000.0",path="/v1/chat/completions"} 461.0
+maxserve_request_time_milliseconds_bucket{le="7500.0",path="/v1/chat/completions"} 461.0
+maxserve_request_time_milliseconds_bucket{le="10000.0",path="/v1/chat/completions"} 461.0
+maxserve_request_time_milliseconds_bucket{le="+Inf",path="/v1/chat/completions"} 461.0
+maxserve_request_time_milliseconds_count{path="/v1/chat/completions"} 461.0
+maxserve_request_time_milliseconds_sum{path="/v1/chat/completions"} 496122.41784076387
+# HELP maxserve_itl_milliseconds Inter-token latency.
+# TYPE maxserve_itl_milliseconds histogram
+maxserve_itl_milliseconds_bucket{le="0.0"} 0.0
+maxserve_itl_milliseconds_bucket{le="5.0"} 0.0
+maxserve_itl_milliseconds_bucket{le="10.0"} 437.0
+maxserve_itl_milliseconds_bucket{le="25.0"} 8477.0
+maxserve_itl_milliseconds_bucket{le="50.0"} 9220.0
+maxserve_itl_milliseconds_bucket{le="75.0"} 9220.0
+maxserve_itl_milliseconds_bucket{le="100.0"} 9220.0
+maxserve_itl_milliseconds_bucket{le="250.0"} 9220.0
+maxserve_itl_milliseconds_bucket{le="500.0"} 9220.0
+maxserve_itl_milliseconds_bucket{le="750.0"} 9220.0
+maxserve_itl_milliseconds_bucket{le="1000.0"} 9220.0
+maxserve_itl_milliseconds_bucket{le="2500.0"} 9220.0
+maxserve_itl_milliseconds_bucket{le="5000.0"} 9220.0
+maxserve_itl_milliseconds_bucket{le="7500.0"} 9220.0
+maxserve_itl_milliseconds_bucket{le="10000.0"} 9220.0
+maxserve_itl_milliseconds_bucket{le="+Inf"} 9220.0
+maxserve_itl_milliseconds_count 9220.0
+maxserve_itl_milliseconds_sum 158634.59989239767
+# HELP maxserve_time_per_output_token_milliseconds Mean decode-phase latency per generated token (TPOT). Emitted once per request as decode_time / (num_generated_tokens - 1). Excludes the first token and prefill/TTFT.
+# TYPE maxserve_time_per_output_token_milliseconds histogram
+maxserve_time_per_output_token_milliseconds_bucket{le="0.0"} 0.0
+maxserve_time_per_output_token_milliseconds_bucket{le="5.0"} 0.0
+maxserve_time_per_output_token_milliseconds_bucket{le="10.0"} 0.0
+maxserve_time_per_output_token_milliseconds_bucket{le="25.0"} 461.0
+maxserve_time_per_output_token_milliseconds_bucket{le="50.0"} 461.0
+maxserve_time_per_output_token_milliseconds_bucket{le="75.0"} 461.0
+maxserve_time_per_output_token_milliseconds_bucket{le="100.0"} 461.0
+maxserve_time_per_output_token_milliseconds_bucket{le="250.0"} 461.0
+maxserve_time_per_output_token_milliseconds_bucket{le="500.0"} 461.0
+maxserve_time_per_output_token_milliseconds_bucket{le="750.0"} 461.0
+maxserve_time_per_output_token_milliseconds_bucket{le="1000.0"} 461.0
+maxserve_time_per_output_token_milliseconds_bucket{le="2500.0"} 461.0
+maxserve_time_per_output_token_milliseconds_bucket{le="5000.0"} 461.0
+maxserve_time_per_output_token_milliseconds_bucket{le="7500.0"} 461.0
+maxserve_time_per_output_token_milliseconds_bucket{le="10000.0"} 461.0
+maxserve_time_per_output_token_milliseconds_bucket{le="+Inf"} 461.0
+maxserve_time_per_output_token_milliseconds_count 461.0
+maxserve_time_per_output_token_milliseconds_sum 7837.0
+# HELP maxserve_num_input_tokens_total Cumulative input tokens processed.
+# TYPE maxserve_num_input_tokens_total counter
+maxserve_num_input_tokens_total 368800.0
+# HELP maxserve_num_output_tokens_total Cumulative output tokens generated.
+# TYPE maxserve_num_output_tokens_total counter
+maxserve_num_output_tokens_total 92200.0
+# HELP maxserve_input_tokens_per_request_tokens Distribution of input tokens per request. Chat requests carry a `turn` label: `first` when the conversation has no assistant message yet, `later` when it resends earlier turns. Completion requests carry none.
+# TYPE maxserve_input_tokens_per_request_tokens histogram
+maxserve_input_tokens_per_request_tokens_bucket{le="0.0"} 0.0
+maxserve_input_tokens_per_request_tokens_bucket{le="5.0"} 0.0
+maxserve_input_tokens_per_request_tokens_bucket{le="10.0"} 0.0
+maxserve_input_tokens_per_request_tokens_bucket{le="25.0"} 0.0
+maxserve_input_tokens_per_request_tokens_bucket{le="50.0"} 0.0
+maxserve_input_tokens_per_request_tokens_bucket{le="75.0"} 0.0
+maxserve_input_tokens_per_request_tokens_bucket{le="100.0"} 0.0
+maxserve_input_tokens_per_request_tokens_bucket{le="250.0"} 0.0
+maxserve_input_tokens_per_request_tokens_bucket{le="500.0"} 0.0
+maxserve_input_tokens_per_request_tokens_bucket{le="750.0"} 0.0
+maxserve_input_tokens_per_request_tokens_bucket{le="1000.0"} 461.0
+maxserve_input_tokens_per_request_tokens_bucket{le="2500.0"} 461.0
+maxserve_input_tokens_per_request_tokens_bucket{le="5000.0"} 461.0
+maxserve_input_tokens_per_request_tokens_bucket{le="7500.0"} 461.0
+maxserve_input_tokens_per_request_tokens_bucket{le="10000.0"} 461.0
+maxserve_input_tokens_per_request_tokens_bucket{le="+Inf"} 461.0
+maxserve_input_tokens_per_request_tokens_count 461.0
+maxserve_input_tokens_per_request_tokens_sum 368800.0
+# HELP maxserve_output_tokens_per_request_tokens Distribution of output tokens per request. Chat requests carry a `turn` label: `first` when the conversation has no assistant message yet, `later` when it resends earlier turns. Completion requests carry none.
+# TYPE maxserve_output_tokens_per_request_tokens histogram
+maxserve_output_tokens_per_request_tokens_bucket{le="0.0"} 0.0
+maxserve_output_tokens_per_request_tokens_bucket{le="5.0"} 0.0
+maxserve_output_tokens_per_request_tokens_bucket{le="10.0"} 0.0
+maxserve_output_tokens_per_request_tokens_bucket{le="25.0"} 0.0
+maxserve_output_tokens_per_request_tokens_bucket{le="50.0"} 0.0
+maxserve_output_tokens_per_request_tokens_bucket{le="75.0"} 0.0
+maxserve_output_tokens_per_request_tokens_bucket{le="100.0"} 0.0
+maxserve_output_tokens_per_request_tokens_bucket{le="250.0"} 461.0
+maxserve_output_tokens_per_request_tokens_bucket{le="500.0"} 461.0
+maxserve_output_tokens_per_request_tokens_bucket{le="750.0"} 461.0
+maxserve_output_tokens_per_request_tokens_bucket{le="1000.0"} 461.0
+maxserve_output_tokens_per_request_tokens_bucket{le="2500.0"} 461.0
+maxserve_output_tokens_per_request_tokens_bucket{le="5000.0"} 461.0
+maxserve_output_tokens_per_request_tokens_bucket{le="7500.0"} 461.0
+maxserve_output_tokens_per_request_tokens_bucket{le="10000.0"} 461.0
+maxserve_output_tokens_per_request_tokens_bucket{le="+Inf"} 461.0
+maxserve_output_tokens_per_request_tokens_count 461.0
+maxserve_output_tokens_per_request_tokens_sum 92200.0
+# HELP maxserve_batch_size Distribution of batch sizes (number of requests), labeled by `batch_type` (CE prefill or TG decode).
+# TYPE maxserve_batch_size histogram
+maxserve_batch_size_bucket{batch_type="TG",le="0.0"} 0.0
+maxserve_batch_size_bucket{batch_type="TG",le="5.0"} 66.0
+maxserve_batch_size_bucket{batch_type="TG",le="10.0"} 141.0
+maxserve_batch_size_bucket{batch_type="TG",le="25.0"} 232.0
+maxserve_batch_size_bucket{batch_type="TG",le="50.0"} 232.0
+maxserve_batch_size_bucket{batch_type="TG",le="75.0"} 232.0
+maxserve_batch_size_bucket{batch_type="TG",le="100.0"} 232.0
+maxserve_batch_size_bucket{batch_type="TG",le="250.0"} 232.0
+maxserve_batch_size_bucket{batch_type="TG",le="500.0"} 232.0
+maxserve_batch_size_bucket{batch_type="TG",le="750.0"} 232.0
+maxserve_batch_size_bucket{batch_type="TG",le="1000.0"} 232.0
+maxserve_batch_size_bucket{batch_type="TG",le="2500.0"} 232.0
+maxserve_batch_size_bucket{batch_type="TG",le="5000.0"} 232.0
+maxserve_batch_size_bucket{batch_type="TG",le="7500.0"} 232.0
+maxserve_batch_size_bucket{batch_type="TG",le="10000.0"} 232.0
+maxserve_batch_size_bucket{batch_type="TG",le="+Inf"} 232.0
+maxserve_batch_size_count{batch_type="TG"} 232.0
+maxserve_batch_size_sum{batch_type="TG"} 1990.0
+maxserve_batch_size_bucket{batch_type="CE",le="0.0"} 0.0
+maxserve_batch_size_bucket{batch_type="CE",le="5.0"} 64.0
+maxserve_batch_size_bucket{batch_type="CE",le="10.0"} 140.0
+maxserve_batch_size_bucket{batch_type="CE",le="25.0"} 229.0
+maxserve_batch_size_bucket{batch_type="CE",le="50.0"} 229.0
+maxserve_batch_size_bucket{batch_type="CE",le="75.0"} 229.0
+maxserve_batch_size_bucket{batch_type="CE",le="100.0"} 229.0
+maxserve_batch_size_bucket{batch_type="CE",le="250.0"} 229.0
+maxserve_batch_size_bucket{batch_type="CE",le="500.0"} 229.0
+maxserve_batch_size_bucket{batch_type="CE",le="750.0"} 229.0
+maxserve_batch_size_bucket{batch_type="CE",le="1000.0"} 229.0
+maxserve_batch_size_bucket{batch_type="CE",le="2500.0"} 229.0
+maxserve_batch_size_bucket{batch_type="CE",le="5000.0"} 229.0
+maxserve_batch_size_bucket{batch_type="CE",le="7500.0"} 229.0
+maxserve_batch_size_bucket{batch_type="CE",le="10000.0"} 229.0
+maxserve_batch_size_bucket{batch_type="CE",le="+Inf"} 229.0
+maxserve_batch_size_count{batch_type="CE"} 229.0
+maxserve_batch_size_sum{batch_type="CE"} 1992.0
+# HELP maxserve_batch_execution_time_milliseconds Distribution of batch execution time.
+# TYPE maxserve_batch_execution_time_milliseconds histogram
+maxserve_batch_execution_time_milliseconds_bucket{batch_type="CE",le="0.0"} 0.0
+maxserve_batch_execution_time_milliseconds_bucket{batch_type="CE",le="5.0"} 0.0
+maxserve_batch_execution_time_milliseconds_bucket{batch_type="CE",le="10.0"} 48.0
+maxserve_batch_execution_time_milliseconds_bucket{batch_type="CE",le="25.0"} 183.0
+maxserve_batch_execution_time_milliseconds_bucket{batch_type="CE",le="50.0"} 228.0
+maxserve_batch_execution_time_milliseconds_bucket{batch_type="CE",le="75.0"} 228.0
+maxserve_batch_execution_time_milliseconds_bucket{batch_type="CE",le="100.0"} 228.0
+maxserve_batch_execution_time_milliseconds_bucket{batch_type="CE",le="250.0"} 228.0
+maxserve_batch_execution_time_milliseconds_bucket{batch_type="CE",le="500.0"} 228.0
+maxserve_batch_execution_time_milliseconds_bucket{batch_type="CE",le="750.0"} 228.0
+maxserve_batch_execution_time_milliseconds_bucket{batch_type="CE",le="1000.0"} 228.0
+maxserve_batch_execution_time_milliseconds_bucket{batch_type="CE",le="2500.0"} 228.0
+maxserve_batch_execution_time_milliseconds_bucket{batch_type="CE",le="5000.0"} 228.0
+maxserve_batch_execution_time_milliseconds_bucket{batch_type="CE",le="7500.0"} 228.0
+maxserve_batch_execution_time_milliseconds_bucket{batch_type="CE",le="10000.0"} 228.0
+maxserve_batch_execution_time_milliseconds_bucket{batch_type="CE",le="+Inf"} 228.0
+maxserve_batch_execution_time_milliseconds_count{batch_type="CE"} 228.0
+maxserve_batch_execution_time_milliseconds_sum{batch_type="CE"} 4012.748264113346
+maxserve_batch_execution_time_milliseconds_bucket{batch_type="TG",le="0.0"} 0.0
+maxserve_batch_execution_time_milliseconds_bucket{batch_type="TG",le="5.0"} 0.0
+maxserve_batch_execution_time_milliseconds_bucket{batch_type="TG",le="10.0"} 53.0
+maxserve_batch_execution_time_milliseconds_bucket{batch_type="TG",le="25.0"} 189.0
+maxserve_batch_execution_time_milliseconds_bucket{batch_type="TG",le="50.0"} 233.0
+maxserve_batch_execution_time_milliseconds_bucket{batch_type="TG",le="75.0"} 233.0
+maxserve_batch_execution_time_milliseconds_bucket{batch_type="TG",le="100.0"} 233.0
+maxserve_batch_execution_time_milliseconds_bucket{batch_type="TG",le="250.0"} 233.0
+maxserve_batch_execution_time_milliseconds_bucket{batch_type="TG",le="500.0"} 233.0
+maxserve_batch_execution_time_milliseconds_bucket{batch_type="TG",le="750.0"} 233.0
+maxserve_batch_execution_time_milliseconds_bucket{batch_type="TG",le="1000.0"} 233.0
+maxserve_batch_execution_time_milliseconds_bucket{batch_type="TG",le="2500.0"} 233.0
+maxserve_batch_execution_time_milliseconds_bucket{batch_type="TG",le="5000.0"} 233.0
+maxserve_batch_execution_time_milliseconds_bucket{batch_type="TG",le="7500.0"} 233.0
+maxserve_batch_execution_time_milliseconds_bucket{batch_type="TG",le="10000.0"} 233.0
+maxserve_batch_execution_time_milliseconds_bucket{batch_type="TG",le="+Inf"} 233.0
+maxserve_batch_execution_time_milliseconds_count{batch_type="TG"} 233.0
+maxserve_batch_execution_time_milliseconds_sum{batch_type="TG"} 3993.433327164437
+# HELP maxserve_cache_num_used_blocks Number of KV cache blocks currently in use.
+# TYPE maxserve_cache_num_used_blocks gauge
+maxserve_cache_num_used_blocks 490.0
+# HELP maxserve_cache_num_total_blocks Total number of KV cache blocks.
+# TYPE maxserve_cache_num_total_blocks gauge
+maxserve_cache_num_total_blocks 1000.0
+# HELP maxserve_cache_hits_tokens_total Cumulative KV cache hit tokens (prompt tokens served from the prefix cache). Tagged with a `tier` label (`g0` for the on-device prefix cache, `external` for the KV connector). The per-tier series sum to the untagged total.
+# TYPE maxserve_cache_hits_tokens_total counter
+maxserve_cache_hits_tokens_total{tier="g0"} 184400.0
+# HELP maxserve_cache_misses_tokens_total Cumulative KV cache miss tokens (prompt tokens actually prefilled by the model).
+# TYPE maxserve_cache_misses_tokens_total counter
+maxserve_cache_misses_tokens_total 184400.0
+# HELP maxserve_num_requests_queued Current depth of the scheduler's CE/prefill queue, sampled once per scheduler iteration.
+# TYPE maxserve_num_requests_queued gauge
+maxserve_num_requests_queued 3.0
+# HELP maxserve_cache_preemption_count_total Total number of preemptions.
+# TYPE maxserve_cache_preemption_count_total counter
+maxserve_cache_preemption_count_total 461.0

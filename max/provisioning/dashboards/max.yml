@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+  - name: max
+    type: file
+    options:
+      path: /dashboards

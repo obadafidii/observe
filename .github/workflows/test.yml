@@ -38,6 +38,7 @@ jobs:
       - uses: prefix-dev/setup-pixi@v0.11.4
       - run: pixi run test-servers
       - run: pixi run test-demo
+      - run: pixi run test-max
 
   flare:
     name: flare on ${{ matrix.os }}
