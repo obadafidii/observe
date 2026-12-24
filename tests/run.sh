@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Checks the API docs, runs every test, then checks that each file in compile_fail/ is rejected
+# with the error on its "# expect:" line.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+status=0
+
+mojo doc --diagnose-missing-doc-strings -Werror -o /dev/null mojoorb || status=1
+
+for test in tests/test_*.mojo; do
+    mojo run -D ASSERT=all -I . "$test" || status=1
+done
+
+for file in tests/compile_fail/*.mojo; do
+    expected=$(sed -n 's/^ *# expect: //p' "$file")
+    output=$(mojo build -I . "$file" -o /dev/null 2>&1)
+    if [[ $? -ne 0 && "$output" == *"$expected"* ]]; then
+        echo "rejected as expected: $file"
+    else
+        echo "FAILED: $file did not fail with: $expected"
+        status=1
+    fi
+done
+exit $status

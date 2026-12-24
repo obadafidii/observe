@@ -1,0 +1,106 @@
+"""Socket timeouts and host name lookup, which `std.net` doesn't have yet."""
+
+from std.ffi import c_int, external_call
+from std.io import IOError
+from std.memory import Pointer
+from std.net import Ipv4Addr, Ipv6Addr, SocketAddr
+from std.net._socket import Socket as _Socket
+from std.net.option import SettableSocketOption
+from std.sys import CompilationTarget
+
+
+struct _Timeout[linux: c_int, macos: c_int](SettableSocketOption):
+    """`SO_RCVTIMEO` or `SO_SNDTIMEO`, in whole seconds."""
+
+    comptime OptionType = Int
+
+    @staticmethod
+    def set_option(socket: _Socket, var option: Int) raises IOError:
+        # struct timeval is 16 bytes on both systems.
+        var timeval: Array[Int64, 2] = [Int64(option), 0]
+        var level: c_int
+        var name: c_int
+        comptime if CompilationTarget.is_linux():
+            level = 1  # SOL_SOCKET
+            name = Self.linux
+        elif CompilationTarget.is_macos():
+            level = 0xFFFF  # SOL_SOCKET
+            name = Self.macos
+        else:
+            CompilationTarget.unsupported_target_error[operation="timeouts"]()
+        # SAFETY: `socket` stays open for the call, because it's borrowed.
+        var status = external_call["setsockopt", c_int](
+            socket.unsafe_fd(), level, name, Pointer(to=timeval), c_int(16)
+        )
+        if status != 0:
+            raise IOError.last_os_error("setsockopt")
+
+
+comptime ReceiveTimeout = _Timeout[20, 0x1006]
+comptime SendTimeout = _Timeout[21, 0x1005]
+
+
+def _read[T: ImplicitlyCopyable](address: Int) -> T:
+    """Reads a field of a C struct. `address` must hold a valid `T`."""
+    # SAFETY: The caller promises that `address` holds a valid `T`.
+    return Pointer[T, ImmUntrackedOrigin](unsafe_from_address=address)[]
+
+
+def _read_octets[size: Int](address: Int) -> Array[Byte, size]:
+    var octets = Array[Byte, size](fill=0)
+    comptime for i in range(size):
+        octets[i] = _read[Byte](address + i)
+    return octets^
+
+
+# The parts of `struct addrinfo` and `sockaddr` that differ between systems.
+def _address_offset() -> Int:
+    # `ai_addr` comes after the canonical name on macOS and before it on Linux.
+    comptime if CompilationTarget.is_linux():
+        return 24
+    elif CompilationTarget.is_macos():
+        return 32
+    else:
+        CompilationTarget.unsupported_target_error[operation="getaddrinfo"]()
+
+
+def _af_inet6() -> Int32:
+    comptime if CompilationTarget.is_linux():
+        return 10
+    elif CompilationTarget.is_macos():
+        return 30
+    else:
+        CompilationTarget.unsupported_target_error[operation="getaddrinfo"]()
+
+
+def resolve(var host: String, port: UInt16) -> List[SocketAddr]:
+    """Returns the addresses of a host name or a literal IP address, in the
+    order the system prefers them, or none if it can't be found."""
+    # struct addrinfo is 48 bytes on both systems: the int fields flags,
+    # family, socktype and protocol, then a length and three pointers.
+    var hints = Array[Int32, 12](fill=0)
+    hints[2] = 1  # SOCK_STREAM
+    var first = 0
+    var out = List[SocketAddr]()
+    var error = external_call["getaddrinfo", c_int](
+        host.as_c_string_span(), Int(0), Pointer(to=hints), Pointer(to=first)
+    )
+    if error != 0:
+        return out^
+
+    # `getaddrinfo` returned a linked list that stays valid until
+    # `freeaddrinfo`, and each `ai_addr` points to a `sockaddr` of the size
+    # that its family implies. That's what makes these reads valid.
+    var entry = first
+    while entry != 0:
+        var family = _read[Int32](entry + 4)
+        var address = _read[Int](entry + _address_offset())
+        if family == 2:  # AF_INET
+            var ip = Ipv4Addr(octets=_read_octets[4](address + 4))
+            out.append(SocketAddr(.v4(ip), port))
+        elif family == _af_inet6():
+            var ip = Ipv6Addr(octets=_read_octets[16](address + 8))
+            out.append(SocketAddr(.v6(ip), port))
+        entry = _read[Int](entry + 40)
+    external_call["freeaddrinfo", NoneType](first)
+    return out^

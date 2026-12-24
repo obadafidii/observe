@@ -1,0 +1,12 @@
+mojoorb
+Copyright 2026 The mojoorb authors
+
+The table of bucket bounds in mojoorb/metrics/_native_bounds.mojo comes from
+the Prometheus Go client, https://github.com/prometheus/client_golang, under
+the Apache License 2.0:
+
+  Prometheus instrumentation library for Go applications
+  Copyright 2012-2015 The Prometheus Authors
+
+  This product includes software developed at
+  SoundCloud Ltd. (http://soundcloud.com/).
