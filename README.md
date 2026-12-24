@@ -1,4 +1,4 @@
-# mojoorb
+# observe
 
 Observability for Mojo services in one package: Prometheus metrics, structured logs, traces, and the Grafana dashboards and alerts to go with them. It needs nothing beyond the standard library.
 
