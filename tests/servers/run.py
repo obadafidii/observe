@@ -155,7 +155,11 @@ def check_sending():
     for metric in ("send_request_duration_seconds_bucket", "send_query_duration_seconds"):
         dot = wait_for(f"sent: {metric} has dots", lambda: find_dot(metric))
         trace_id = dot["labels"]["trace_id"]
-        wait_for("sent: a dot leads to its trace", lambda: get_spans(trace_id))
+        spans = wait_for("sent: a dot leads to its trace", lambda: get_spans(trace_id))
+        assert spans[0]["events"][0]["name"] == "checked", spans
+        # The header of the span itself, so that it's its own neighbor.
+        assert spans[0]["links"][0]["spanId"] == spans[0]["spanId"], spans
+        assert spans[0]["links"][0]["traceId"] == spans[0]["traceId"], spans
         wait_for(
             "sent: a dot leads to its logs",
             lambda: run_query(

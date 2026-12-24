@@ -59,5 +59,7 @@ def main() raises:
                     request_log.warning("slow", number=i, route="/")
                 else:
                     request_log.info("served", number=i, route="/")
+                span.event("checked", number=i)
+                span.link(traceparent=trace.traceparent(), reason="test")
                 span.end()
                 sleep(0.05)

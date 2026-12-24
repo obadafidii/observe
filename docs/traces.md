@@ -18,6 +18,9 @@ with tracer.span("POST /orders", traceparent=request_header) as request:
 
 - A `with` block ends its span, and marks it as failed if the block raises.
   Without one, call `end()`: a span that doesn't end is never sent.
+- `span.event("retry", attempt=2)` records a moment inside a span.
+  `span.link(traceparent=header)` points to related work that isn't the span's
+  parent, such as the requests whose messages a job handles together.
 - `traceparent` is the W3C header that carries a trace between services, in any
   language. Send `request.context().traceparent()` with your own requests.
 - A thread sends the spans about once a second, as OTLP over HTTP, to Grafana
@@ -206,6 +209,51 @@ Sets an attribute, which you can search for. It does nothing once the span has e
 
 - `name`: The attribute's name, such as `http.request.method`.
 - `value`: Its value.
+
+#### `event()`
+
+```mojo
+event(name: String, *, var **attributes: FieldValue)
+```
+
+Records that something happened during the span, and when.
+
+```mojo
+span.event("retry", attempt=2, reason="timeout")
+```
+
+For work that takes time, use `child()` instead. A span keeps its
+first 128 events. This does nothing once it has ended.
+
+- `name`: What happened. Put what varies in attributes.
+- `**attributes`: Details about it.
+
+#### `link()`
+
+```mojo
+link(context: TraceContext, *, var **attributes: FieldValue)
+```
+
+Points to related work that isn't this span's parent, such as the request that queued this job.
+
+A span keeps its first 128 links. This does nothing once it has ended.
+
+- `context`: The `context()` of the other span. If you have its `traceparent` header, use the other overload.
+- `**attributes`: Details about the relation.
+
+```mojo
+link(*, traceparent: String, var **attributes: FieldValue)
+```
+
+Points to the work that sent a `traceparent` header, such as with each message of a batch.
+
+```mojo
+for message in batch:
+    span.link(traceparent=message.traceparent)
+```
+
+- `traceparent`: The header. An empty or invalid one does nothing.
+- `**attributes`: Details about the relation.
 
 #### `fail()`
 

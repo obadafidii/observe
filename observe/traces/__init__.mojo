@@ -16,6 +16,9 @@ with tracer.span("POST /orders", traceparent=request_header) as request:
 
 - A `with` block ends its span, and marks it as failed if the block raises.
   Without one, call `end()`: a span that doesn't end is never sent.
+- `span.event("retry", attempt=2)` records a moment inside a span.
+  `span.link(traceparent=header)` points to related work that isn't the span's
+  parent, such as the requests whose messages a job handles together.
 - `traceparent` is the W3C header that carries a trace between services, in any
   language. Send `request.context().traceparent()` with your own requests.
 - A thread sends the spans about once a second, as OTLP over HTTP, to Grafana

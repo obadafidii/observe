@@ -1,5 +1,6 @@
 """Spans: the timed pieces of work in a trace."""
 
+from std.collections import StringDict
 from std.experimental.sync import Mutex
 from std.memory import ArcPointer
 from std.time import perf_counter_ns
@@ -9,6 +10,11 @@ from .._json import write_json_string
 from .._sys import unix_clock
 from ..value import FieldValue
 from .context import TraceContext, _write_hex
+
+
+comptime _max_each = 128
+"""The most events, and the most links, of a span. OpenTelemetry has the same
+limit. It keeps a loop from using up the memory."""
 
 
 enum SpanKind(Equatable, ImplicitlyCopyable):
@@ -44,11 +50,21 @@ struct _Progress(Movable):
     """The parts of a span that change until it ends."""
 
     var attributes: List[Tuple[String, FieldValue]]
+    var events: List[String]
+    """As OTLP JSON."""
+    var dropped_events: Int
+    var links: List[String]
+    """As OTLP JSON."""
+    var dropped_links: Int
     var error: Optional[String]
     var is_ended: Bool
 
     def __init__(out self):
         self.attributes = []
+        self.events = []
+        self.dropped_events = 0
+        self.links = []
+        self.dropped_links = 0
         self.error = None
         self.is_ended = False
 
@@ -150,6 +166,84 @@ struct Span(ImplicitlyCopyable):
                 return
         progress[].attributes.append((name, value.copy()))
 
+    def event(self, name: String, var **attributes: FieldValue):
+        """Records that something happened during the span, and when.
+
+        ```mojo
+        span.event("retry", attempt=2, reason="timeout")
+        ```
+
+        For work that takes time, use `child()` instead. A span keeps its
+        first 128 events. This does nothing once it has ended.
+
+        Args:
+            name: What happened. Put what varies in attributes.
+            attributes: Details about it.
+        """
+        if not self._state[].context.is_sampled:
+            return
+        ref state = self._state[]
+        var time = state.start_unix_ns + perf_counter_ns() - state.start_ns
+        var progress = state.progress.lock()
+        if len(progress[].events) == _max_each:
+            progress[].dropped_events += 1
+            return
+        var json = String(t'{{"timeUnixNano":"{time}","name":')
+        write_json_string(json, name)
+        _write_attributes(json, attributes)
+        json.write("}")
+        progress[].events.append(json^)
+
+    def link(self, context: TraceContext, var **attributes: FieldValue):
+        """Points to related work that isn't this span's parent, such as the
+        request that queued this job.
+
+        A span keeps its first 128 links. This does nothing once it has ended.
+
+        Args:
+            context: The `context()` of the other span. If you have its
+                `traceparent` header, use the other overload.
+            attributes: Details about the relation.
+        """
+        self._link(context, context._span, attributes)
+
+    def link(self, *, traceparent: String, var **attributes: FieldValue):
+        """Points to the work that sent a `traceparent` header, such as with
+        each message of a batch.
+
+        ```mojo
+        for message in batch:
+            span.link(traceparent=message.traceparent)
+        ```
+
+        Args:
+            traceparent: The header. An empty or invalid one does nothing.
+            attributes: Details about the relation.
+        """
+        var context = TraceContext(traceparent=traceparent)
+        # The header's span. There is none if it isn't valid.
+        if context._parent != 0:
+            self._link(context, context._parent, attributes)
+
+    def _link(
+        self,
+        context: TraceContext,
+        span: UInt64,
+        attributes: StringDict[FieldValue],
+    ):
+        if not self._state[].context.is_sampled:
+            return
+        var progress = self._state[].progress.lock()
+        if len(progress[].links) == _max_each:
+            progress[].dropped_links += 1
+            return
+        var json = String('{"traceId":"', context.trace_id(), '","spanId":"')
+        _write_hex(json, span)
+        json.write('"')
+        _write_attributes(json, attributes)
+        json.write("}")
+        progress[].links.append(json^)
+
     def fail(self, message: String):
         """Marks the span as failed. A `with` block does this by itself when it
         raises.
@@ -200,6 +294,41 @@ struct Span(ImplicitlyCopyable):
         return False
 
 
+def _write_attributes(mut out: String, attributes: StringDict[FieldValue]):
+    if len(attributes) == 0:
+        return
+    out.write(',"attributes":[')
+    var is_first = True
+    for entry in attributes.items():
+        if not is_first:
+            out.write(",")
+        is_first = False
+        _write_attribute(out, entry.key, entry.value)
+    out.write("]")
+
+
+def _write_attribute(mut out: String, name: String, value: FieldValue):
+    out.write('{"key":')
+    write_json_string(out, name)
+    out.write(',"value":')
+    value._write_otlp(out)
+    out.write("}")
+
+
+def _write_list(
+    mut out: String, name: StaticString, items: List[String], dropped: Int
+):
+    """Writes a field with a list of JSON, and how many are missing."""
+    if len(items) == 0:
+        return
+    out.write(',"', name, '":[', ",".join(items), "]")
+    if dropped > 0:
+        var counter = "droppedEventsCount" if name == "events" else (
+            "droppedLinksCount"
+        )
+        out.write(',"', counter, '":', dropped)
+
+
 def _to_json(state: _SpanState, progress: _Progress, nanos: Int) -> String:
     """Returns a finished span as OTLP JSON, whose 64-bit integers are
     strings."""
@@ -219,12 +348,11 @@ def _to_json(state: _SpanState, progress: _Progress, nanos: Int) -> String:
         for i in range(len(progress.attributes)):
             if i > 0:
                 out.write(",")
-            out.write('{"key":')
-            write_json_string(out, progress.attributes[i][0])
-            out.write(',"value":')
-            progress.attributes[i][1]._write_otlp(out)
-            out.write("}")
+            ref attribute = progress.attributes[i]
+            _write_attribute(out, attribute[0], attribute[1])
         out.write("]")
+    _write_list(out, "events", progress.events, progress.dropped_events)
+    _write_list(out, "links", progress.links, progress.dropped_links)
     if case .some(message) = progress.error:
         out.write(',"status":{"code":2,"message":')  # STATUS_CODE_ERROR
         write_json_string(out, message)
