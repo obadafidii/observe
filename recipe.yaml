@@ -53,8 +53,9 @@ about:
     - Grafana dashboards and Prometheus alerts, generated from the metrics
       that a program has
     - Structured logs as lines of JSON, ready for Loki
-    - Traces sent in the background to Tempo or any OpenTelemetry collector,
-      as OTLP over HTTP, with W3C trace context and sampling
+    - Traces with W3C trace context and sampling
+    - All three sent in the background to any OpenTelemetry collector, or to
+      Prometheus, Loki and Tempo, as OTLP over HTTP
     - Exemplars and trace IDs that connect them, to get from a slow request on
       a dashboard to its trace and its logs
     - https through OpenSSL 3, with certificate checks and custom headers

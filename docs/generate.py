@@ -25,8 +25,9 @@ PAGES = [
         "metrics",
         """Counter Gauge Histogram NativeHistogram Summary GaugeFunc MetricVec
         linear_buckets exponential_buckets default_buckets Label MetricsServer
-        Pusher Registry default_registry Format Collector MetricFamily
-        MetricError MetricErrorKind PushError PushErrorKind""",
+        MetricsSender Pusher Registry default_registry Format Collector MetricFamily
+        MetricError MetricErrorKind PushError PushErrorKind OtlpError
+        OtlpErrorKind""",
     ),
     (
         "dashboards.md",
@@ -120,6 +121,7 @@ def signature(overload, name):
     out = re.sub(r" where .*$", "", out)
     # `SpanKind = SpanKind.server` is `SpanKind = .server` in code.
     out = re.sub(r"\b(\w+) = \1\.", r"\1 = .", out)
+    out = re.sub(r"= Dict\(List\(.*NoneType\(None\)\)", "= {}", out)
     out = re.sub(r'Float64\("([^"]*)"\)', r"\1", out)
     if len(out) <= 80:
         return out

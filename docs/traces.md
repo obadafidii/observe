@@ -100,7 +100,7 @@ Tracer(
     service: String,
     *,
     endpoint: String = "",
-    headers: Dict[String, String] = Dict(List(__list_literal__=NoneType(None)), List(__list_literal__=NoneType(None)), NoneType(None)),
+    headers: Dict[String, String] = {},
     sample: Float64 = 1,
 )
 ```

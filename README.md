@@ -52,9 +52,9 @@ Without a project yet, run `pixi init my-service && cd my-service` first. It nee
 
 | | |
 | --- | --- |
-| [Metrics](docs/metrics.md) | Counters, gauges, histograms and summaries, served to Prometheus or pushed to a Pushgateway |
+| [Metrics](docs/metrics.md) | Counters, gauges, histograms and summaries, for Prometheus to scrape, or sent as OTLP or to a Pushgateway |
 | [Dashboards and alerts](docs/dashboards.md) | A Grafana dashboard and Prometheus alerts, generated from your metrics |
-| [Logs](docs/logs.md) | Lines of JSON, ready for Loki |
+| [Logs](docs/logs.md) | Lines of JSON, ready for Loki, or sent as OTLP |
 | [Traces](docs/traces.md) | Where the time went in each request, sent to Tempo or any OpenTelemetry collector |
 
 They're connected: click a slow request on a dashboard to see its trace, and from there its logs.
@@ -74,6 +74,21 @@ Dashboard("Checkout", job="checkout", logs=True).save("checkout.json")
 AlertRules(job="checkout").save("checkout.rules.yml")
 ```
 
+## OpenTelemetry
+
+Metrics, logs and traces can all go to one OpenTelemetry collector, or to any service that takes OTLP over HTTP:
+
+```mojo
+from observe import Logger, MetricsSender, Tracer
+
+var log = Logger.otlp("checkout")
+var tracer = Tracer("checkout")
+with MetricsSender("checkout"):
+    serve(log, tracer)
+```
+
+They read the standard `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS` and `OTEL_RESOURCE_ATTRIBUTES`, or take `endpoint=` and `headers=`. The same dashboards and alerts work with metrics that are sent and those that are scraped.
+
 ## Try it
 
 With Docker running:
@@ -89,7 +104,7 @@ For a real web server, [examples/flare](examples/flare/server.mojo) connects obs
 
 ## Errors
 
-Metrics raise a `MetricError`, pushes a `PushError`, alerts an `AlertError`, a tracer a `TraceError`, and saving or checking a file a `FileError`. All have a `kind` to match on:
+Metrics raise a `MetricError`, pushes a `PushError`, alerts an `AlertError`, a tracer a `TraceError`, a `MetricsSender` or `Logger.otlp()` an `OtlpError`, and saving or checking a file a `FileError`. All have a `kind` to match on:
 
 ```mojo
 try:
@@ -105,9 +120,11 @@ except error:
 ## Limits
 
 - `MetricsServer` has no TLS or authentication, and binds every interface unless you pass `host=.localhost`. Keep its port away from the public, or put it behind a proxy.
-- `Tracer` and `Pusher` use `https` through OpenSSL 3. They can't send a client certificate.
+- What sends uses `https` through OpenSSL 3. They can't send a client certificate.
 - The default registry, sockets and mutex use standard library APIs that Mojo still marks private or experimental (`_Global`, `std.experimental`), so a new Mojo release can break them. So does `MetricsServer`'s socket timeout.
 - Alerts are Prometheus rules. Grafana shows them, but Grafana-managed alerts aren't generated.
+- OTLP goes over HTTP as JSON. There is no gRPC, protobuf or compression.
+- If the collector hangs while your program ends, `mojo run` can crash after `main` returned, because it unloads the code of the thread that still waits. Programs from `mojo build` don't.
 - Spans have no events or links.
 - A `Logger` doesn't rotate its file. With `logrotate`, use `copytruncate`.
 - There is no OpenMetrics 2.0, gzip, summary quantiles, or native histogram resets.

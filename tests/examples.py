@@ -98,6 +98,18 @@ def check_small_ones(folder, collector):
     assert output.strip() == "trace " + spans()[0]["traceId"], output
     print("pass traces")
 
+    requests.clear()
+    lines = [json.loads(line) for line in run("otlp").splitlines()]
+    assert [line["number"] for line in lines] == [1, 2, 3, 4, 5], lines
+    assert len(spans()) == 10, spans()
+    sent = {path: json.loads(body) for path, body in requests}
+    metrics = sent["/v1/metrics"]["resourceMetrics"][0]["scopeMetrics"][0]
+    values = {m["name"]: m for m in metrics["metrics"]}
+    assert values["orders_total"]["sum"]["dataPoints"][0]["asDouble"] == 5, values
+    logs = sent["/v1/logs"]["resourceLogs"][0]["scopeLogs"][0]["logRecords"]
+    assert logs[-1]["traceId"] == lines[-1]["trace_id"], logs
+    print("pass otlp")
+
     run("batch_job", collector)
     assert requests[-1][0] == "/metrics/job/backup/instance/db1", requests[-1]
     print("pass batch_job")

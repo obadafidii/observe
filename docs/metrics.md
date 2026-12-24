@@ -89,6 +89,25 @@ var body = registry.encode(format)
 var content_type = format.content_type()
 ```
 
+## Send them instead
+
+When Prometheus can't scrape your service, or you already run an OpenTelemetry
+collector, a `MetricsSender` sends the same metrics as OTLP over HTTP:
+
+```mojo
+with MetricsSender("checkout"):  # to localhost, or OTEL_EXPORTER_OTLP_ENDPOINT
+    serve()
+```
+
+It sends for as long as the block runs, every 15 seconds by default. All types
+arrive whole, with exemplars and native histograms. Names, dashboards and
+alerts stay the same: the service's name becomes the `job`, and a random ID
+for each process the `instance`.
+
+Prometheus itself takes OTLP too, without a collector. Start it with
+`--web.enable-otlp-receiver`, and pass
+`endpoint="http://localhost:9090/api/v1/otlp"`.
+
 ## Pushgateway
 
 For batch jobs that end before Prometheus could scrape them:
@@ -693,6 +712,62 @@ stop()
 
 Stops the server, and waits for requests in progress to end.
 
+### `MetricsSender`
+
+Sends a registry's metrics to an OpenTelemetry collector or to Prometheus, for services that Prometheus can't scrape.
+
+```mojo
+with MetricsSender("checkout"):
+    serve()
+```
+
+A thread sends every metric each `interval`, as OTLP over HTTP, so your
+code never waits for it. The first time is after a second. If the server
+can't be reached, nothing is lost but detail: the next request has the
+totals since the start.
+
+It sends for as long as the `with` block runs, and once more at the end,
+waiting for that for up to a second. Without `with`, Mojo destroys the
+sender right after its last use, and that ends the sending too. Copies
+share the thread.
+
+#### `MetricsSender()`
+
+```mojo
+MetricsSender(
+    service: String,
+    *,
+    endpoint: String = "",
+    headers: Dict[String, String] = {},
+    interval: Float64 = 15,
+    registry: RegistryChoice = .default,
+)
+```
+
+Starts to send metrics.
+
+- `service`: The name of your service, which becomes its job in Prometheus. Use the same one as for its `Logger` and `Tracer`.
+- `endpoint`: The address of the collector. If it's empty, that's the environment variable `OTEL_EXPORTER_OTLP_ENDPOINT`, or else `http://localhost:4318`. For Prometheus itself, it's like `http://localhost:9090/api/v1/otlp`.
+- `headers`: Headers for each request, such as `Authorization`. If there are none, they come from the environment variable `OTEL_EXPORTER_OTLP_HEADERS`, as `name=value,name=value`.
+- `interval`: The seconds between requests. Grafana expects 15 unless its data source says otherwise.
+- `registry`: What to send.
+
+**Raises:** if the endpoint, a header or the interval isn't valid, or the
+thread can't start.
+
+#### `flush()`
+
+```mojo
+flush() -> Bool
+```
+
+Sends the metrics now, and waits for the answer.
+
+Call it before `exit()`, which ends the program without giving the
+sender the time to send them once more.
+
+**Returns:** whether they were sent.
+
 ### `Pusher`
 
 Pushes a registry to a Pushgateway, for batch jobs that end before Prometheus could scrape them.
@@ -1035,6 +1110,24 @@ Why a push to a Pushgateway failed.
 - `.invalid_grouping`: A grouping label is invalid, repeated or already on a metric.
 - `.connection`: The Pushgateway can't be reached, or the connection broke.
 - `.rejected`: The Pushgateway answered with an error status.
+
+### `OtlpError`
+
+A `MetricsSender`, or a `Logger` that sends, can't be created.
+
+Fields:
+
+- `kind`: Why it can't be created.
+- `detail`: The value at fault, or a description of the problem.
+
+### `OtlpErrorKind`
+
+Why metrics or logs can't be sent.
+
+- `.invalid_url`: The address isn't an `http` or `https` URL.
+- `.invalid_header`: A header can't be sent.
+- `.invalid_interval`: The time between sending metrics isn't above 0.
+- `.no_thread`: The system can't start the thread that sends.
 
 ---
 

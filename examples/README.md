@@ -10,6 +10,7 @@ Run them from the repository's folder, such as with
 | [dashboards.mojo](dashboards.mojo) | A Grafana dashboard and alerts, written from the metrics |
 | [logs.mojo](logs.mojo) | Lines of JSON with a trace ID |
 | [traces.mojo](traces.mojo) | Where the time went in a request |
+| [otlp.mojo](otlp.mojo) | Metrics, logs and traces, all sent to one OpenTelemetry collector |
 
 Two show it all together:
 
