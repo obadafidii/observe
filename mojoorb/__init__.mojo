@@ -46,5 +46,12 @@ from .metrics import (
     exponential_buckets,
     linear_buckets,
 )
-from .traces import TraceContext
+from .traces import (
+    Span,
+    SpanKind,
+    TraceContext,
+    TraceError,
+    TraceErrorKind,
+    Tracer,
+)
 from .value import FieldValue
