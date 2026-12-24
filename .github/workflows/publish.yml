@@ -18,7 +18,9 @@ jobs:
       - uses: prefix-dev/setup-pixi@v0.11.4
       - run: pixi run test
       - name: Use the version of the tag
-        run: pixi workspace version set "${GITHUB_REF_NAME#v}"
+        run: |
+          sed -i "s/^  version: \"0.0.0.dev0\"/  version: \"${GITHUB_REF_NAME#v}\"/" recipe.yaml
+          grep -F "version: \"${GITHUB_REF_NAME#v}\"" recipe.yaml
       - run: >
           pixi publish --target-channel https://prefix.dev/mojo-forge
           --generate-attestation

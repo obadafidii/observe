@@ -1,0 +1,67 @@
+# Builds the package for https://prefix.dev/channels/mojo-forge.
+# .github/workflows/publish.yml does that for each version tag.
+
+context:
+  name: observe
+  version: "0.0.0.dev0" # Publishing uses the version of the Git tag.
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+  - path: .
+
+build:
+  # It installs the source, so one package fits every system. A compiled one
+  # would work only with the version of Mojo that compiled it.
+  noarch: generic
+  script:
+    - mkdir -p $PREFIX/lib/mojo
+    - cp -r observe $PREFIX/lib/mojo/
+
+requirements:
+  run:
+    # The source uses parts of the standard library that Mojo calls
+    # experimental, so test each new version of Mojo before allowing it.
+    - mojo >=1.3.0,<1.4.0.dev0
+    - openssl >=3,<4 # Loaded only for https.
+    - ca-certificates
+
+tests:
+  - package_contents:
+      files:
+        - lib/mojo/observe/__init__.mojo
+
+about:
+  homepage: https://github.com/obadafidii/observe
+  repository: https://github.com/obadafidii/observe
+  documentation: https://github.com/obadafidii/observe/tree/main/docs
+  license: Apache-2.0
+  license_file:
+    - LICENSE
+    - NOTICE
+  summary: Observability library for Mojo, with metrics, logs, traces, Grafana dashboards and alerts
+  description: |
+    observe is an observability library for Mojo. One package shows what a
+    service is doing, from a dashboard down to a single request:
+
+    - Counters, gauges, summaries, and classic and native histograms, with
+      label names that are checked at compile time
+    - A metrics server for Prometheus, in its text, OpenMetrics and protobuf
+      formats, and a client for the Pushgateway
+    - Grafana dashboards and Prometheus alerts, generated from the metrics
+      that a program has
+    - Structured logs as lines of JSON, ready for Loki
+    - Traces sent in the background to Tempo or any OpenTelemetry collector,
+      as OTLP over HTTP, with W3C trace context and sampling
+    - Exemplars and trace IDs that connect them, to get from a slow request on
+      a dashboard to its trace and its logs
+    - https through OpenSSL 3, with certificate checks and custom headers
+
+    Metrics, logs and traces are safe to use from many threads, and work next
+    to web frameworks such as flare.
+
+    Mojo's standard library has no https, so OpenSSL is loaded when a program
+    first needs it. The metrics server has no TLS or login of its own: keep
+    its port private, or put it behind a proxy.
