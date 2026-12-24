@@ -21,6 +21,18 @@ bench = "mojo build -I . benchmarks/bench.mojo -o bench.out && ./bench.out"
 example = "mojo run -I . examples/http_server.mojo"
 format = "mojo format observe tests examples benchmarks"
 
+# For the example with a real web server. There's no flare for Linux on ARM.
+[feature.flare]
+platforms = ["linux-64", "osx-arm64"]
+dependencies = { flare = ">=0.14.1,<0.15" }
+
+[feature.flare.tasks]
+flare-example = "mojo build -I . -I examples/flare examples/flare/server.mojo -o flare.out && ./flare.out"
+test-flare = "python3 tests/examples.py flare"
+
+[environments]
+flare = ["flare"]
+
 [package]
 name = { workspace = true }
 version = { workspace = true }

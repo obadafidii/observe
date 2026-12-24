@@ -37,6 +37,17 @@ Label names are compile-time parameters, so an invalid name, a reserved one (`le
 requests.labels("GET").inc()  # error: wrong number of label values
 ```
 
+## Install
+
+With [Pixi](https://pixi.sh), in your project's folder:
+
+```sh
+pixi workspace channel add --prepend https://conda.modular.com/max https://forge.mojolang.org
+pixi add observe
+```
+
+Without a project yet, run `pixi init my-service && cd my-service` first. It needs Mojo 1.3, on Linux or macOS, or on Windows through WSL.
+
 ## What's in it
 
 | | |
@@ -74,7 +85,7 @@ docker compose -f examples/grafana/docker-compose.yml up
 
 Open http://localhost:3000/d/observe-demo-shop. Each dot on "HTTP request duration, p95 by method" is a request: click it, then "Trace of this request" to see where its time went, or "Logs of this request". To write the dashboard and alerts again after changing the metrics, add `generate` to the first command.
 
-For a real web server, [examples/flare](examples/flare/server.mojo) connects observe to [flare](https://github.com/ehsanmok/flare), with metrics, logs and a trace for each request.
+For a real web server, [examples/flare](examples/flare/server.mojo) connects observe to [flare](https://github.com/ehsanmok/flare), with metrics, logs and a trace for each request. There is also [a small example](examples) for each feature.
 
 ## Errors
 
@@ -107,9 +118,9 @@ Needs Mojo 1.3.
 
 ```sh
 pixi run test
+pixi run test-servers  # against Prometheus, Loki, Tempo, Grafana and more, in Docker
+pixi run test-flare
 pixi run bench
-pixi run mojo run -I . examples/http_server.mojo
-pixi run mojo run -I . examples/batch_job.mojo  # needs a Pushgateway on port 9091
 pixi run python docs/generate.py  # after changing the docs in the code
 ```
 

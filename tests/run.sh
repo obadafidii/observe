@@ -14,6 +14,7 @@ python3 docs/generate.py --check || status=1
 mojo run -I . examples/http_server.mojo check || status=1
 
 python3 tests/tls/run.py || status=1
+python3 tests/examples.py || status=1
 
 for test in tests/test_*.mojo; do
     mojo run -D ASSERT=all -I . "$test" || status=1
