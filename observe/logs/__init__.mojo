@@ -1,4 +1,4 @@
-"""Structured logs: one JSON object per line.
+"""Structured logs: lines of JSON, or OTLP.
 
 A `Logger` writes one JSON object per line, to the standard output, the
 standard error or a file:
@@ -24,9 +24,20 @@ log.error("payment failed", order_id=42, error=String(error))
 
 ## Send logs to Loki
 
-A collector reads the lines and sends them to Loki, so that your service never
-waits for it. [config.alloy](../examples/grafana/config.alloy) does that with
-Grafana Alloy.
+There are two ways, and dashboards work with both:
+
+- A collector reads the lines and sends them to Loki.
+  [config.alloy](../examples/grafana/config.alloy) does that with Grafana
+  Alloy. Logs that aren't sent yet survive a crash of your service.
+- The logger sends them itself, as OTLP over HTTP:
+
+  ```mojo
+  var log = Logger.otlp("checkout")  # to localhost, or OTEL_EXPORTER_OTLP_ENDPOINT
+  ```
+
+  A thread does that once a second, so your code never waits for it. Pass
+  `stream=.stdout` to write the lines as well. Loki itself takes OTLP too,
+  without a collector: pass `endpoint="http://localhost:3100/otlp"`.
 
 ## Follow a request
 

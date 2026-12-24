@@ -7,8 +7,11 @@ from std.io import IOError
 from std.memory import ArcPointer, OwnedPointer, Pointer
 from std.os import abort
 
+from .._exporter import Exporter
 from .._json import write_json_string
+from .._otlp import OtlpClient
 from .._sys import unix_clock, write_fully
+from ..errors import OtlpError
 from ..traces.context import TraceContext
 from ..value import FieldValue
 from ._time import write_timestamp
@@ -53,6 +56,10 @@ enum LogLevel(Equatable, ImplicitlyCopyable, Writable):
             case .error:
                 return 3
 
+    def _severity(self) -> Int:
+        """Returns the number that OTLP uses."""
+        return 5 + 4 * self._rank()
+
 
 enum LogStream(Equatable, ImplicitlyCopyable):
     """Where a logger without a file writes."""
@@ -61,6 +68,17 @@ enum LogStream(Equatable, ImplicitlyCopyable):
     """The standard output."""
     case stderr
     """The standard error, for programs whose output is data."""
+    case none
+    """Nowhere, for a logger that only sends."""
+
+    def _fd(self) -> c_int:
+        match self:
+            case .stdout:
+                return 1
+            case .stderr:
+                return 2
+            case .none:
+                return -1
 
 
 @fieldwise_init
@@ -109,9 +127,10 @@ struct Logger(Copyable):
     "service":"checkout","order_id":42,"total":9.99}
     ```
 
-    A collector such as Grafana Alloy sends the lines to Loki. Loggers are
-    safe to use from any thread, and logging never raises: a line that can't
-    be written, because the disk is full for example, is dropped.
+    A collector such as Grafana Alloy sends the lines to Loki, or
+    `Logger.otlp()` sends them from here. Loggers are safe to use from any
+    thread, and logging never raises: a line that can't be written, because
+    the disk is full for example, is dropped.
     """
 
     var _lock: _LockPtr
@@ -120,10 +139,12 @@ struct Logger(Copyable):
     var _service: String
     var _level: LogLevel
     var _fd: c_int
+    """Where to write lines, or -1."""
     var _file: Optional[ArcPointer[FileHandle]]
     """Keeps the file behind `_fd` open."""
-    var _trace: String
-    """The trace's fields as JSON, or empty."""
+    var _exporter: Optional[Exporter]
+    """Sends to a collector."""
+    var _trace: Optional[TraceContext]
     var _fields: List[_Field]
 
     def __init__(
@@ -144,9 +165,10 @@ struct Logger(Copyable):
         self._lock = _get_lock()
         self._service = service
         self._level = level
-        self._fd = 1 if stream == .stdout else 2
+        self._fd = stream._fd()
         self._file = None
-        self._trace = ""
+        self._exporter = None
+        self._trace = None
         self._fields = []
 
     def __init__(
@@ -169,8 +191,68 @@ struct Logger(Copyable):
         self._level = level
         self._fd = file._get_raw_fd()._raw()
         self._file = ArcPointer(file^)
-        self._trace = ""
+        self._exporter = None
+        self._trace = None
         self._fields = []
+
+    @staticmethod
+    def otlp(
+        service: String,
+        *,
+        endpoint: String = "",
+        headers: Dict[String, String] = {},
+        level: LogLevel = .info,
+        stream: LogStream = .none,
+    ) raises OtlpError -> Self:
+        """Creates a logger that sends to a collector or to Loki, as OTLP over
+        HTTP.
+
+        A thread sends the logs about once a second, so your code never waits
+        for it. If they can't be sent, it tries again for half a minute and
+        then drops them, and says so on the standard error. When the last
+        copy of the logger is gone, it sends what's left, and waits for that
+        for up to a second.
+
+        Args:
+            service: The name of your service. Use the same one as for its
+                `Tracer` and its job in Prometheus.
+            endpoint: The address of the collector. If it's empty, that's the
+                environment variable `OTEL_EXPORTER_OTLP_ENDPOINT`, or else
+                `http://localhost:4318`. For Loki itself, it's like
+                `http://localhost:3100/otlp`.
+            headers: Headers for each request, such as `Authorization`. If
+                there are none, they come from the environment variable
+                `OTEL_EXPORTER_OTLP_HEADERS`, as `name=value,name=value`.
+            level: The least serious level to send.
+            stream: Where to write the lines as well.
+
+        Returns:
+            The logger.
+
+        Raises:
+            If the endpoint or a header isn't valid, or the thread can't start.
+        """
+        var client = OtlpClient(.logs, service, endpoint, headers)
+        var out = Self(service, level=level, stream=stream)
+        out._exporter = Exporter(client^, service=service, noun="logs")
+        return out^
+
+    def flush(self, *, timeout: Float64 = 5) -> Bool:
+        """Waits until every log is sent, for a logger from `otlp()`. Others
+        write each line at once.
+
+        Call it before `exit()`, which ends the program without giving the
+        logger the time to send them.
+
+        Args:
+            timeout: The most seconds to wait.
+
+        Returns:
+            Whether they were all sent.
+        """
+        if case .some(exporter) = self._exporter:
+            return exporter.flush(timeout)
+        return True
 
     def with_trace(self, trace: TraceContext) -> Self:
         """Returns a logger that adds a trace to every line.
@@ -182,9 +264,7 @@ struct Logger(Copyable):
             A copy of this logger that adds `trace_id` and `span_id`.
         """
         var out = self.copy()
-        out._trace = String(
-            t',"trace_id":"{trace.trace_id()}","span_id":"{trace.span_id()}"'
-        )
+        out._trace = trace
         return out^
 
     def with_fields(self, var **fields: FieldValue) -> Self:
@@ -267,10 +347,13 @@ struct Logger(Copyable):
     ):
         if not self.is_enabled(level):
             return
-        var line = self._format(level, message, fields)
-        var locked = self._lock[].lock()
-        _ = write_fully(self._fd, line.as_bytes())
-        _ = locked^
+        if case .some(exporter) = self._exporter:
+            exporter.add(self._format_otlp(level, message, fields))
+        if self._fd >= 0:
+            var line = self._format(level, message, fields)
+            var locked = self._lock[].lock()
+            _ = write_fully(self._fd, line.as_bytes())
+            _ = locked^
 
     def _format(
         self,
@@ -287,13 +370,43 @@ struct Logger(Copyable):
         write_json_string(out, message)
         out.write(',"service":')
         write_json_string(out, self._service)
-        out.write(self._trace)
+        if case .some(trace) = self._trace:
+            out.write(',"trace_id":"', trace.trace_id())
+            out.write('","span_id":"', trace.span_id(), '"')
         for field in self._fields:
             if field.name not in fields:
                 _write_field(out, field.name, field.value)
         for entry in fields.items():
             _write_field(out, entry.key, entry.value)
         out.write("}\n")
+        return out^
+
+    def _format_otlp(
+        self,
+        level: LogLevel,
+        message: StringSpan,
+        fields: StringDict[FieldValue],
+    ) -> String:
+        """Returns a log record of OTLP JSON, whose 64-bit integers are
+        strings."""
+        var out = String(capacity_bytes=512)
+        var seconds, nanos = unix_clock()
+        out.write('{"timeUnixNano":"', seconds * 1_000_000_000 + nanos)
+        out.write('","severityNumber":', level._severity())
+        out.write(',"severityText":"', level, '"')
+        if case .some(trace) = self._trace:
+            out.write(',"traceId":"', trace.trace_id())
+            out.write('","spanId":"', trace.span_id(), '"')
+        out.write(',"body":{"stringValue":')
+        write_json_string(out, message)
+        out.write('},"attributes":[')
+        var is_first = True
+        for field in self._fields:
+            if field.name not in fields:
+                _write_attribute(out, field.name, field.value, is_first)
+        for entry in fields.items():
+            _write_attribute(out, entry.key, entry.value, is_first)
+        out.write("]}")
         return out^
 
 
@@ -304,6 +417,20 @@ def _is_reserved(name: String) -> Bool:
             return True
         case _:
             return False
+
+
+def _write_attribute(
+    mut out: String, name: String, value: FieldValue, mut is_first: Bool
+):
+    if not is_first:
+        out.write(",")
+    is_first = False
+    out.write('{"key":')
+    # The same names as in lines of JSON, to find them with the same queries.
+    write_json_string(out, "fields." + name if _is_reserved(name) else name)
+    out.write(',"value":')
+    value._write_otlp(out)
+    out.write("}")
 
 
 def _write_field(mut out: String, name: String, value: FieldValue):
