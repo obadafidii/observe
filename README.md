@@ -42,7 +42,7 @@ requests.labels("GET").inc()  # error: wrong number of label values
 With [Pixi](https://pixi.sh), in your project's folder:
 
 ```sh
-pixi workspace channel add --prepend https://conda.modular.com/max https://forge.mojolang.org
+pixi workspace channel prepend https://conda.modular.com/max https://forge.mojolang.org
 pixi add observe
 ```
 
