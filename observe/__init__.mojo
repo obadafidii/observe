@@ -1,5 +1,6 @@
 """Observability for Mojo services, in one package."""
 
+from .errors import OtlpError, OtlpErrorKind
 from .grafana import (
     AlertError,
     AlertErrorKind,
@@ -31,6 +32,7 @@ from .metrics import (
     MetricFamily,
     MetricType,
     MetricVec,
+    MetricsSender,
     MetricsServer,
     NativeBucket,
     NativeBuckets,

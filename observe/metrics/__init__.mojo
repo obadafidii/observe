@@ -87,6 +87,25 @@ var body = registry.encode(format)
 var content_type = format.content_type()
 ```
 
+## Send them instead
+
+When Prometheus can't scrape your service, or you already run an OpenTelemetry
+collector, a `MetricsSender` sends the same metrics as OTLP over HTTP:
+
+```mojo
+with MetricsSender("checkout"):  # to localhost, or OTEL_EXPORTER_OTLP_ENDPOINT
+    serve()
+```
+
+It sends for as long as the block runs, every 15 seconds by default. All types
+arrive whole, with exemplars and native histograms. Names, dashboards and
+alerts stay the same: the service's name becomes the `job`, and a random ID
+for each process the `instance`.
+
+Prometheus itself takes OTLP too, without a collector. Start it with
+`--web.enable-otlp-receiver`, and pass
+`endpoint="http://localhost:9090/api/v1/otlp"`.
+
 ## Pushgateway
 
 For batch jobs that end before Prometheus could scrape them:
@@ -153,6 +172,7 @@ from .process import ProcessCollector
 from .protobuf import encode_protobuf
 from .push import Pusher
 from .registry import Collector, Registry, RegistryChoice, default_registry
+from .sender import MetricsSender
 from .server import MetricsServer
 from .summary import Summary
 from .text import encode_text
