@@ -69,16 +69,16 @@ def wait_for(name, check, seconds=90):
     raise SystemExit(f"FAILED {name}: {problem}")
 
 
-def query_panels():
-    """Returns each query of the generated dashboard, as Grafana sends it."""
-    dashboard = json.loads((DEMO / "dashboards/demo.json").read_text())
+def query_panels(file, job):
+    """Returns each query of a generated dashboard, as Grafana sends it."""
+    dashboard = json.loads(file.read_text())
     for panel in dashboard["panels"]:
         for target in panel.get("targets", []):
             query = target["expr"]
             for name, value in (
                 ("$__rate_interval", "20s"),
                 ("$__auto", "30s"),
-                ("$job", "demo"),
+                ("$job", job),
                 ("$instance", ".+"),
                 ("$search", ""),
             ):
@@ -108,13 +108,13 @@ def check_rules():
     return rules and all(rule["health"] == "ok" for rule in rules)
 
 
-def find_dot():
+def find_dot(metric="shop_http_request_duration_seconds_bucket"):
     """Returns a request that a dashboard shows as a dot, once it had the time
     to reach every server."""
     now = time.time()
     series = get(
         PROMETHEUS + "/api/v1/query_exemplars",
-        query="shop_http_request_duration_seconds_bucket",
+        query=metric,
         start=now - WINDOW,
         end=now - 15,
     )["data"]
@@ -132,6 +132,38 @@ def get_spans(trace_id):
     ]
 
 
+def check_sending():
+    """Follows a service that isn't scraped, but sends to the collector."""
+    for title, kind, query in query_panels(BUILD / "sending.json", "sending"):
+        wait_for(f"sent: {title!r} shows data", lambda: run_query(kind, query))
+    rules = (BUILD / "sending.rules.yml").read_text()
+    for line in rules.splitlines():
+        if line.strip().startswith("expr: "):
+            query = json.loads(line.split("expr: ", 1)[1])
+            assert run_query("prometheus", query) is not None
+            if "absent" in query:
+                assert not run_query("prometheus", query), query
+    levels = {
+        series["metric"]["detected_level"]
+        for series in run_query(
+            "loki",
+            "sum by (detected_level)"
+            ' (count_over_time({service_name="sending"} [30s]))',
+        )
+    }
+    assert levels == {"info", "warn"}, levels
+    for metric in ("send_request_duration_seconds_bucket", "send_query_duration_seconds"):
+        dot = wait_for(f"sent: {metric} has dots", lambda: find_dot(metric))
+        trace_id = dot["labels"]["trace_id"]
+        wait_for("sent: a dot leads to its trace", lambda: get_spans(trace_id))
+        wait_for(
+            "sent: a dot leads to its logs",
+            lambda: run_query(
+                "loki", f'{{service_name=~".+"}} | trace_id="{trace_id}"'
+            ),
+        )
+
+
 def check():
     if "GRAFANA_URL" in os.environ or "PROMETHEUS_URL" not in os.environ:
         wait_for("Grafana starts", lambda: get(GRAFANA + "/api/health"))
@@ -143,7 +175,7 @@ def check():
         "Prometheus scrapes the service",
         lambda: run_query("prometheus", 'up{job="demo"} == 1'),
     )
-    for title, kind, query in query_panels():
+    for title, kind, query in query_panels(DEMO / "dashboards/demo.json", "demo"):
         wait_for(f"{title!r} shows data", lambda: run_query(kind, query))
     wait_for("the alerts can be evaluated", check_rules)
 
@@ -156,8 +188,10 @@ def check():
     assert dot["labels"]["span_id"] in ids, (dot, ids)
     wait_for(
         "a dot leads to its logs",
-        lambda: run_query("loki", f'{{service="demo"}} | trace_id="{trace_id}"'),
+        lambda: run_query("loki", f'{{service_name="demo"}} | trace_id="{trace_id}"'),
     )
+
+    check_sending()
 
     subprocess.run([BUILD / "batch_job", PUSHGATEWAY], check=True)
     metrics = PUSHGATEWAY + "/api/v1/metrics"
@@ -180,12 +214,14 @@ def check():
 
 def main():
     BUILD.mkdir(exist_ok=True)
-    for source in ("examples/http_server", "examples/batch_job", "tests/servers/send"):
+    for source in ("examples/http_server", "examples/batch_job", "tests/servers/send",
+                   "tests/servers/sending"):
         subprocess.run(
             ["mojo", "build", "-I", ".", f"{source}.mojo",
              "-o", str(BUILD / Path(source).name)],
             cwd=ROOT, check=True,
         )  # fmt: skip
+    subprocess.run([BUILD / "sending", "generate", BUILD], check=True)
     is_running = "--running" in sys.argv
     if not is_running:
         CERTIFICATES.mkdir(exist_ok=True)
@@ -197,15 +233,19 @@ def main():
     service = subprocess.Popen(
         [BUILD / "http_server"], cwd=ROOT, stdout=subprocess.DEVNULL
     )
+    environment = {**os.environ, "SSL_CERT_FILE": str(CERTIFICATES / "ca.pem")}
+    sending = subprocess.Popen([BUILD / "sending"], env=environment)
     is_good = False
     try:
         if not is_running:
             subprocess.run([*COMPOSE, "up", "--detach", "--quiet-pull"], check=True)
         check()
         assert service.poll() is None, "the service crashed"
+        assert sending.poll() is None, "the service that sends crashed"
         is_good = True
     finally:
         service.kill()
+        sending.kill()
         if not is_running:
             if not is_good:
                 subprocess.run([*COMPOSE, "logs", "--tail", "40"])

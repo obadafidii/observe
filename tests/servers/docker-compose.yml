@@ -10,6 +10,8 @@ services:
     environment:
       CERTIFICATES: /certificates
       TEMPO: http://tempo:4318
+      PROMETHEUS: http://prometheus:9090
+      LOKI: http://loki:3100
     ports: ["127.0.0.1:4319:4319"]
     volumes:
       - ../../tests/servers/collector.yml:/etc/collector.yml:ro

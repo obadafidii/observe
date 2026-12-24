@@ -1,4 +1,5 @@
-# Takes traces over https from clients with the right token, for Tempo.
+# Takes everything over https from clients with the right token, and passes it
+# on to Tempo, Prometheus and Loki.
 extensions:
   bearertokenauth:
     token: test-token
@@ -13,11 +14,21 @@ receivers:
           cert_file: ${env:CERTIFICATES}/good.pem
           key_file: ${env:CERTIFICATES}/good.key
 exporters:
-  otlp_http:
+  otlp_http/tempo:
     endpoint: ${env:TEMPO}
+  otlp_http/prometheus:
+    endpoint: ${env:PROMETHEUS}/api/v1/otlp
+  otlp_http/loki:
+    endpoint: ${env:LOKI}/otlp
 service:
   extensions: [bearertokenauth]
   pipelines:
     traces:
       receivers: [otlp]
-      exporters: [otlp_http]
+      exporters: [otlp_http/tempo]
+    metrics:
+      receivers: [otlp]
+      exporters: [otlp_http/prometheus]
+    logs:
+      receivers: [otlp]
+      exporters: [otlp_http/loki]
