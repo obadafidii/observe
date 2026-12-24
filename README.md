@@ -74,6 +74,17 @@ Dashboard("Checkout", job="checkout", logs=True).save("checkout.json")
 AlertRules(job="checkout").save("checkout.rules.yml")
 ```
 
+## MAX
+
+There's a dashboard and alerts for `max serve` too, and you don't need to write any Mojo. With MAX running and Docker started:
+
+```sh
+git clone https://github.com/obadafidii/observe
+docker compose -f observe/max/docker-compose.yml up
+```
+
+Open http://localhost:3000/d/observe-max. The [max](max) folder says what it shows, and how to use it with your own Grafana.
+
 ## OpenTelemetry
 
 Metrics, logs and traces can all go to one OpenTelemetry collector, or to any service that takes OTLP over HTTP:
@@ -134,7 +145,6 @@ except error:
 - Alerts are Prometheus rules. Grafana shows them, but Grafana-managed alerts aren't generated.
 - OTLP goes over HTTP as JSON. There is no gRPC, protobuf or compression.
 - If the collector hangs while your program ends, `mojo run` can crash after `main` returned, because it unloads the code of the thread that still waits. Programs from `mojo build` don't.
-- Spans have no events or links.
 - A `Logger` doesn't rotate its file. With `logrotate`, use `copytruncate`.
 - There is no OpenMetrics 2.0, gzip, summary quantiles, or native histogram resets.
 
