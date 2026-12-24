@@ -43,7 +43,7 @@
           "uid": "${datasource}"
         },
         "query": {
-          "query": "label_values(process_cpu_seconds_total, job)",
+          "query": "label_values({__name__=\"process_cpu_seconds_total\"}, job)",
           "refId": "job"
         },
         "includeAll": true,
@@ -69,7 +69,7 @@
           "uid": "${datasource}"
         },
         "query": {
-          "query": "label_values(process_cpu_seconds_total{job=~\"$job\"}, instance)",
+          "query": "label_values({__name__=\"process_cpu_seconds_total\",job=~\"$job\"}, instance)",
           "refId": "instance"
         },
         "includeAll": true,
@@ -118,7 +118,7 @@
         "y": 1
       },
       "type": "stat",
-      "description": "How many instances Prometheus can scrape.",
+      "description": "How many instances Prometheus hears from.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -131,7 +131,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "sum(up{job=~\"$job\",instance=~\"$instance\"})",
+          "expr": "sum(max by (job, instance) (up{job=~\"$job\",instance=~\"$instance\"} or target_info{job=~\"$job\",instance=~\"$instance\"}))",
           "legendFormat": "",
           "range": true,
           "exemplar": false
@@ -947,8 +947,8 @@
             "uid": "${logs}"
           },
           "editorMode": "code",
-          "expr": "sum by (level) (count_over_time({service=~\"$job\"} |= `$search` [$__auto]))",
-          "legendFormat": "{{level}}",
+          "expr": "sum by (detected_level) (count_over_time({service_name=~\"$job\"} |= `$search` [$__auto]))",
+          "legendFormat": "{{detected_level}}",
           "queryType": "range"
         }
       ],
@@ -998,6 +998,21 @@
                 "value": {
                   "mode": "fixed",
                   "fixedColor": "#338ced"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "warn"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
                 }
               }
             ]
@@ -1070,7 +1085,7 @@
             "uid": "${logs}"
           },
           "editorMode": "code",
-          "expr": "{service=~\"$job\"} |= `$search` | json | line_format \"{{if .msg}}{{.msg}}  {{regexReplaceAll `^.*?\\\"service\\\":\\\"[^\\\"]*\\\"(,\\\"trace_id\\\":\\\"[^\\\"]*\\\",\\\"span_id\\\":\\\"[^\\\"]*\\\")?,?` __line__ `` | trimSuffix `}` | replace `\\\"` `` | replace `,` `, `}}{{else}}{{__line__}}{{end}}\"",
+          "expr": "{service_name=~\"$job\"} |= `$search` | json | drop __error__, __error_details__ | line_format \"{{if .msg}}{{.msg}}  {{regexReplaceAll `^.*?\\\"service\\\":\\\"[^\\\"]*\\\"(,\\\"trace_id\\\":\\\"[^\\\"]*\\\",\\\"span_id\\\":\\\"[^\\\"]*\\\")?,?` __line__ `` | trimSuffix `}` | replace `\\\"` `` | replace `,` `, `}}{{else}}{{__line__}}{{end}}\"",
           "legendFormat": "",
           "queryType": "range"
         }

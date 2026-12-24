@@ -221,6 +221,8 @@ struct Panel(Copyable):
         if self.is_by_level:
             _write_color_override(json, "debug", "#8e8e8e")
             _write_color_override(json, "info", "#338ced")
+            # Loki shortens it, unless the level is a label already.
+            _write_color_override(json, "warn", "orange")
             _write_color_override(json, "warning", "orange")
             _write_color_override(json, "error", "red")
         json.end_array()

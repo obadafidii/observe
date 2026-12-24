@@ -64,7 +64,14 @@ fails with `checkout.json is out of date (from line 212): generate it again`.
 
 `Dashboard("Checkout", job="checkout", logs=True)` adds the [logs](logs.md) of
 the service, with a search box. Name the logger after the Prometheus job, so
-that it finds them.
+that it finds them. This needs Loki 3 or newer.
+
+## Scraped or sent
+
+The same dashboards and alerts work whether Prometheus scrapes your service or
+a `MetricsSender` sends to it, and whether a collector reads the logs or a
+`Logger.otlp()` sends them. Only the alert `InstanceDown` needs scraping. For a
+service that sends, `JobMissing` tells you when the last instance is gone.
 """
 
 from .alerts import AlertRules

@@ -10,7 +10,7 @@ groups:
         annotations:
           summary: "{{ $labels.instance }} can't be scraped"
       - alert: JobMissing
-        expr: "absent(up{job=\"demo\"})"
+        expr: "absent(up{job=\"demo\"}) and absent(target_info{job=\"demo\"})"
         for: 5m
         labels:
           severity: critical

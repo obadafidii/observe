@@ -157,8 +157,13 @@ def test_process_panels_do_not_depend_on_this_system() raises:
     r.register(ProcessCollector())
     var json = _json(r)
     _assert_expr(json, "process_resident_memory_bytes" + scope + "}")
-    assert_true("label_values(process_cpu_seconds_total, job)" in json)
-    assert_true("label_values(up, job)" in _json(Registry()))
+    assert_true(
+        'label_values({__name__=\\"process_cpu_seconds_total\\"}, job)' in json
+    )
+    assert_true(
+        'label_values({__name__=~\\"up|target_info\\"}, job)'
+        in _json(Registry())
+    )
 
 
 def test_dashboard_settings() raises:
@@ -192,7 +197,10 @@ def test_alerts() raises:
     alerts.stale("backup_timestamp_seconds", after=86400)
     var yaml = alerts.to_yaml()
     for expected in [
-        'expr: "absent(up{job=\\"a\\\\\\"b\\"})"',
+        (
+            'expr: "absent(up{job=\\"a\\\\\\"b\\"}) and'
+            ' absent(target_info{job=\\"a\\\\\\"b\\"})"'
+        ),
         "alert: LatencySlow",
         "[5m]))) > 0.5",
         "for: 1m",
@@ -300,8 +308,9 @@ def test_logs() raises:
     _assert_expr(
         json,
         (
-            'sum by (level) (count_over_time({service=~\\"$job\\"} |='
-            " `$search` [$__auto]))"
+            "sum by (detected_level)"
+            ' (count_over_time({service_name=~\\"$job\\"} |= `$search`'
+            " [$__auto]))"
         ),
     )
 

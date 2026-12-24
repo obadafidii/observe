@@ -6,6 +6,7 @@ from ..metrics.registry import RegistryChoice
 from ._files import check_text, save_text
 from ._panel import Panel, PanelKind, Query, columns, write_datasource
 from ._queries import (
+    instances,
     Scope,
     counter_rate,
     error_ratio,
@@ -70,9 +71,8 @@ struct Dashboard(Copyable):
             title: The dashboard's title. Importing one with the same title
                 replaces it.
             job: The Prometheus job to show at first, or empty for all.
-            logs: Whether to add the service's logs from Loki. They need a
-                `service` label that equals the job, which the README's
-                collector settings add to what a `Logger` writes.
+            logs: Whether to add the service's logs from Loki, version 3 or
+                newer. The `Logger` needs the same name as the job.
             registry: The registry to read.
         """
         self._title = title
@@ -84,7 +84,7 @@ struct Dashboard(Copyable):
         self._custom = []
         self._process = []
         self._logs = _log_panels() if logs else []
-        self._probe = "up"
+        self._probe = '__name__=~"up|target_info"'
 
         var source = registry.resolve()
         var families = source.gather()
@@ -172,12 +172,15 @@ struct Dashboard(Copyable):
         if len(self._logs) > 0:
             _write_datasource_menu(json, "logs", "Logs", "loki")
         _write_menu(
-            json, "job", String(t"label_values({self._probe}, job)"), self._job
+            json,
+            "job",
+            String(t"label_values({{{self._probe}}}, job)"),
+            self._job,
         )
         _write_menu(
             json,
             "instance",
-            String(t'label_values({self._probe}{{job=~"$job"}}, instance)'),
+            String(t'label_values({{{self._probe},job=~"$job"}}, instance)'),
             "",
         )
         if len(self._logs) > 0:
@@ -234,8 +237,8 @@ struct Dashboard(Copyable):
             Panel(
                 .stat,
                 "Instances up",
-                description="How many instances Prometheus can scrape.",
-                queries=[Query(String(t"sum({_scope().select('up')})"), "")],
+                description="How many instances Prometheus hears from.",
+                queries=[Query(instances(_scope()), "")],
             )
         )
         # The first counter with a status is the best guess at the main one.
@@ -318,7 +321,7 @@ struct Dashboard(Copyable):
     def _add_process(mut self, names: List[String]):
         if "process_cpu_seconds_total" not in names:
             return
-        self._probe = "process_cpu_seconds_total"
+        self._probe = '__name__="process_cpu_seconds_total"'
         var cpu = _scope().select("process_cpu_seconds_total")
         var memory = _scope().select("process_resident_memory_bytes")
         var files = _scope().select("process_open_fds")
@@ -381,7 +384,8 @@ def _counter_panel(family: MetricFamily, prefix: String) -> Panel:
 
 
 def _log_panels() -> List[Panel]:
-    var lines = '{service=~"$job"} |= `$search`'
+    # Loki makes this label from the name that OTLP has, or from `service`.
+    var lines = '{service_name=~"$job"} |= `$search`'
     # Show a line of JSON as its message and fields, without what the panel
     # shows anyway, and any other line as it is.
     var fixed_part = (
@@ -389,7 +393,8 @@ def _log_panels() -> List[Panel]:
         '(,\\"trace_id\\":\\"[^\\"]*\\",\\"span_id\\":\\"[^\\"]*\\")?,?'
     )
     var format = (
-        ' | json | line_format "{{if .msg}}{{.msg}}  {{regexReplaceAll `'
+        ' | json | drop __error__, __error_details__ | line_format "{{if'
+        " .msg}}{{.msg}}  {{regexReplaceAll `"
         + fixed_part
         + '` __line__ `` | trimSuffix `}` | replace `\\"` `` | replace `,`'
         ' `, `}}{{else}}{{__line__}}{{end}}"'
@@ -399,8 +404,11 @@ def _log_panels() -> List[Panel]:
         "Log lines by level",
         queries=[
             Query(
-                String(t"sum by (level) (count_over_time({lines} [$__auto]))"),
-                "{{level}}",
+                String(
+                    t"sum by (detected_level)"
+                    t" (count_over_time({lines} [$__auto]))"
+                ),
+                "{{detected_level}}",
             )
         ],
     )

@@ -67,7 +67,9 @@ struct AlertRules(Copyable):
         var source = registry.resolve()
         self._families = source.gather()
 
+        # Those that send OTLP have no `up`.
         var up = self._scope().select("up")
+        var target = self._scope().select("target_info")
         self._rules.append(
             _Rule(
                 "InstanceDown",
@@ -80,7 +82,7 @@ struct AlertRules(Copyable):
         self._rules.append(
             _Rule(
                 "JobMissing",
-                String(t"absent({up})"),
+                String(t"absent({up}) and absent({target})"),
                 "5m",
                 .critical,
                 String(t"Prometheus has no instances of {job}"),

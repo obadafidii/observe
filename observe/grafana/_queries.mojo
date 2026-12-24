@@ -34,6 +34,14 @@ struct Scope(Copyable):
         return String(t"{name}{{{self.filter}{separator}{extra}}}")
 
 
+def instances(scope: Scope) -> String:
+    """Returns how many instances are up. Prometheus writes `up` for those it
+    scrapes, and `target_info` for those that send OTLP."""
+    var scraped = scope.select("up")
+    var sending = scope.select("target_info")
+    return String(t"sum(max by (job, instance) ({scraped} or {sending}))")
+
+
 def _by(labels: List[String]) -> String:
     return String(t" by ({', '.join(labels)}) ") if len(labels) > 0 else ""
 
