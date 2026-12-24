@@ -1,5 +1,13 @@
 """Observability for Mojo services, in one package."""
 
+from .grafana import (
+    AlertError,
+    AlertErrorKind,
+    AlertRules,
+    Dashboard,
+    FileError,
+    FileErrorKind,
+)
 from .logs import Logger, LogLevel, LogStream
 from .metrics import (
     Bucket,

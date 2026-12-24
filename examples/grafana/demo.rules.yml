@@ -1,0 +1,51 @@
+groups:
+  - name: "demo"
+    rules:
+      - alert: InstanceDown
+        expr: "up{job=\"demo\"} == 0"
+        for: 5m
+        labels:
+          severity: critical
+          service: "demo"
+        annotations:
+          summary: "{{ $labels.instance }} can't be scraped"
+      - alert: JobMissing
+        expr: "absent(up{job=\"demo\"})"
+        for: 5m
+        labels:
+          severity: critical
+          service: "demo"
+        annotations:
+          summary: "Prometheus has no instances of demo"
+      - alert: ShopHTTPRequestsFailing
+        expr: "(sum(rate(shop_http_requests_total{job=\"demo\",status=~\"5..|error|failed\"}[5m])) or vector(0)) / sum(rate(shop_http_requests_total{job=\"demo\"}[5m])) > 0.05"
+        for: 10m
+        labels:
+          severity: critical
+          service: "demo"
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of shop_http_requests_total are errors"
+      - alert: FileDescriptorsRunningOut
+        expr: "process_open_fds{job=\"demo\"} / process_max_fds{job=\"demo\"} > 0.8"
+        for: 10m
+        labels:
+          severity: warning
+          service: "demo"
+        annotations:
+          summary: "{{ $labels.instance }} uses {{ $value | humanizePercentage }} of its file descriptors"
+      - alert: ShopHTTPRequestDurationSlow
+        expr: "histogram_quantile(0.95, sum by (le) (rate(shop_http_request_duration_seconds_bucket{job=\"demo\"}[5m]))) > 0.5"
+        for: 10m
+        labels:
+          severity: warning
+          service: "demo"
+        annotations:
+          summary: "Quantile 0.95 of shop_http_request_duration_seconds is {{ $value | humanizeDuration }}"
+      - alert: ShopHTTPRequestsInFlightHigh
+        expr: "shop_http_requests_in_flight{job=\"demo\"} > 100"
+        for: 10m
+        labels:
+          severity: warning
+          service: "demo"
+        annotations:
+          summary: "shop_http_requests_in_flight is {{ $value }} on {{ $labels.instance }}, and the limit is 100"

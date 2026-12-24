@@ -7,6 +7,9 @@ status=0
 
 mojo doc --diagnose-missing-doc-strings -Werror -o /dev/null mojoorb || status=1
 
+# The files that the example generated have to be current.
+mojo run -I . examples/http_server.mojo check || status=1
+
 for test in tests/test_*.mojo; do
     mojo run -D ASSERT=all -I . "$test" || status=1
 done

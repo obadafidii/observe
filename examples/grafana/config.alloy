@@ -1,0 +1,48 @@
+// Sends the lines that a mojoorb `Logger` writes to Loki.
+local.file_match "logs" {
+	path_targets = [{"__path__" = "/logs/*.log"}]
+}
+
+loki.source.file "logs" {
+	targets    = local.file_match.logs.targets
+	forward_to = [loki.process.mojoorb.receiver]
+}
+
+loki.process "mojoorb" {
+	stage.json {
+		expressions = {
+			time     = "",
+			level    = "",
+			service  = "",
+			trace_id = "",
+			span_id  = "",
+		}
+	}
+
+	stage.timestamp {
+		source = "time"
+		format = "RFC3339Nano"
+	}
+
+	// Labels are for the few values that many lines share.
+	stage.labels {
+		values = {level = "", service = ""}
+	}
+
+	// Each trace has its own ID, so it would make a bad label.
+	stage.structured_metadata {
+		values = {trace_id = "", span_id = ""}
+	}
+
+	stage.label_drop {
+		values = ["filename"]
+	}
+
+	forward_to = [loki.write.loki.receiver]
+}
+
+loki.write "loki" {
+	endpoint {
+		url = "http://loki:3100/loki/api/v1/push"
+	}
+}
