@@ -7,6 +7,9 @@ status=0
 
 mojo doc --diagnose-missing-doc-strings -Werror -o /dev/null mojoorb || status=1
 
+# The pages in docs/ have to match the docs in the code.
+python3 docs/generate.py --check || status=1
+
 # The files that the example generated have to be current.
 mojo run -I . examples/http_server.mojo check || status=1
 

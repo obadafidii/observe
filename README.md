@@ -1,0 +1,107 @@
+# mojoorb
+
+Observability for Mojo services in one package: Prometheus metrics, structured logs, traces, and the Grafana dashboards and alerts to go with them. It needs nothing beyond the standard library.
+
+```mojo
+from mojoorb import CounterVec, HistogramVec, MetricsServer
+
+def main() raises:
+    var requests = CounterVec["method", "status"](
+        "http_requests_total", "Requests served."
+    )
+    var latency = HistogramVec["method"](
+        "http_request_duration_seconds", "Request latency."
+    )
+    _ = MetricsServer(port=9100)  # http://localhost:9100/metrics
+
+    while True:
+        with latency.labels("GET").time():
+            handle_request()
+        requests.labels("GET", 200).inc()
+```
+
+Label names are compile-time parameters, so an invalid name, a reserved one (`le`, `quantile`) or the wrong number of values doesn't compile:
+
+```mojo
+requests.labels("GET").inc()  # error: wrong number of label values
+```
+
+## What's in it
+
+| | |
+| --- | --- |
+| [Metrics](docs/metrics.md) | Counters, gauges, histograms and summaries, served to Prometheus or pushed to a Pushgateway |
+| [Dashboards and alerts](docs/dashboards.md) | A Grafana dashboard and Prometheus alerts, generated from your metrics |
+| [Logs](docs/logs.md) | Lines of JSON, ready for Loki |
+| [Traces](docs/traces.md) | Where the time went in each request, sent to Tempo or any OpenTelemetry collector |
+
+They're connected: click a slow request on a dashboard to see its trace, and from there its logs.
+
+```mojo
+from mojoorb import AlertRules, Dashboard, Logger, Tracer
+
+var log = Logger("checkout")
+var tracer = Tracer("checkout")
+
+with tracer.span("POST /orders", traceparent=request_header) as request:
+    with request.child("SELECT stock", kind=.client):
+        query_stock()
+    log.with_trace(request.context()).info("order placed", order_id=42)
+
+Dashboard("Checkout", job="checkout", logs=True).save("checkout.json")
+AlertRules(job="checkout").save("checkout.rules.yml")
+```
+
+## Try it
+
+With Docker running:
+
+```sh
+pixi run mojo run -I . examples/http_server.mojo  # leave this running
+docker compose -f examples/grafana/docker-compose.yml up
+```
+
+Open http://localhost:3000/d/mojoorb-demo-shop. Each dot on "HTTP request duration, p95 by method" is a request: click it, then "Trace of this request" to see where its time went, or "Logs of this request". To write the dashboard and alerts again after changing the metrics, add `generate` to the first command.
+
+## Errors
+
+Metrics raise a `MetricError`, pushes a `PushError`, alerts an `AlertError`, a tracer a `TraceError`, and saving or checking a file a `FileError`. All have a `kind` to match on:
+
+```mojo
+try:
+    pusher.push()
+except error:
+    match error.kind:
+        case .connection:
+            retry_later()
+        case _:
+            print(error)
+```
+
+## Limits
+
+- `MetricsServer`, `Pusher` and `Tracer` have no TLS. Send traces to a collector on the same machine or network, such as Grafana Alloy, and let it use `https`.
+- `MetricsServer` binds every interface unless you pass `host=.localhost`. It has no authentication.
+- The default registry, sockets and mutex use standard library APIs that Mojo still marks private or experimental (`_Global`, `std.experimental`), so a new Mojo release can break them. So does `MetricsServer`'s socket timeout.
+- Alerts are Prometheus rules. Grafana shows them, but Grafana-managed alerts aren't generated.
+- Spans have no events or links.
+- A `Logger` doesn't rotate its file. With `logrotate`, use `copytruncate`.
+- There is no OpenMetrics 2.0, gzip, summary quantiles, or native histogram resets.
+
+## Development
+
+Needs Mojo 1.3.0 or later.
+
+```sh
+pixi run test
+pixi run bench
+pixi run mojo run -I . examples/http_server.mojo
+pixi run mojo run -I . examples/batch_job.mojo  # needs a Pushgateway on port 9091
+pixi run python docs/generate.py  # after changing the docs in the code
+```
+
+The tests run on Linux, macOS and Windows. Mojo runs on Windows through WSL, and so does this.
+
+## License
+
+[Apache 2.0](LICENSE). You can use, change and sell it, as long as you keep the license and [notices](NOTICE).
