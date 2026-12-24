@@ -63,8 +63,6 @@ def test_urls() raises:
     ]:
         with assert_raises(check=_is_url_error):
             _ = Pusher(bad, job="j", registry=None)
-    with assert_raises(check=_is_url_error):
-        _ = Pusher("https://h", job="j", registry=None)
     with assert_raises(check=_is_grouping_error):
         _ = Pusher("http://h", job="", registry=None)
 

@@ -101,6 +101,9 @@ pusher.group_by("instance", "db1")
 pusher.push()  # or add(), to keep the group's other metrics, or delete()
 ```
 
+For one behind a login, use an `https` address and `basic_auth()`, or
+`set_header()` for a token.
+
 ## Registries
 
 Metrics join `default_registry()`, which also exports the standard `process_*`

@@ -103,6 +103,9 @@ pusher.group_by("instance", "db1")
 pusher.push()  # or add(), to keep the group's other metrics, or delete()
 ```
 
+For one behind a login, use an `https` address and `basic_auth()`, or
+`set_header()` for a token.
+
 ## Registries
 
 Metrics join `default_registry()`, which also exports the standard `process_*`
@@ -711,7 +714,7 @@ Pusher(url: String, *, job: String, registry: RegistryChoice = .default)
 
 Creates a pusher. It doesn't connect until you push.
 
-- `url`: The address of the Pushgateway, such as `http://localhost:9091`. `https` isn't supported yet.
+- `url`: The address of the Pushgateway, such as `http://localhost:9091` or `https://push.example.com`.
 - `job`: The value of the `job` label.
 - `registry`: What to push.
 
@@ -730,16 +733,35 @@ Adds a label to the group that this pushes to, such as `instance`.
 
 **Raises:** if the label name is invalid or already used.
 
+#### `set_header()`
+
+```mojo
+set_header(name: String, value: String)
+```
+
+Sends a header with each request, such as `Authorization`.
+
+Use `https` for secrets: with `http`, anyone on the way can read them.
+
+- `name`: The header's name.
+- `value`: The header's value.
+
+**Raises:** if the name or value isn't valid, or the header is already set.
+
 #### `basic_auth()`
 
 ```mojo
 basic_auth(username: String, password: String)
 ```
 
-Sends a user name and password with each request. They aren't encrypted, since this can't use `https`.
+Sends a user name and password with each request.
+
+Use `https` for them: with `http`, anyone on the way can read them.
 
 - `username`: The user name.
 - `password`: The password.
+
+**Raises:** if the header `Authorization` is already set.
 
 #### `push()`
 
@@ -1008,7 +1030,8 @@ Fields:
 
 Why a push to a Pushgateway failed.
 
-- `.invalid_url`: The address isn't an `http` URL.
+- `.invalid_url`: The address isn't an `http` or `https` URL.
+- `.invalid_header`: A header can't be sent.
 - `.invalid_grouping`: A grouping label is invalid, repeated or already on a metric.
 - `.connection`: The Pushgateway can't be reached, or the connection broke.
 - `.rejected`: The Pushgateway answered with an error status.

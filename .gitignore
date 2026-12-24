@@ -3,3 +3,4 @@
 *.mojoc
 .DS_Store
 /examples/grafana/logs/
+__pycache__/

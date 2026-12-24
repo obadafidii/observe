@@ -13,6 +13,7 @@ preview = ["pixi-build"]
 
 [dependencies]
 mojo = ">=1.3.0,<1.4.0.dev0"
+openssl = ">=3,<4"
 
 [tasks]
 test = "bash tests/run.sh"
@@ -39,3 +40,5 @@ backend = { name = "pixi-build-mojo", version = ">=0.2.10.20261221", channels = 
 # so test each new version of Mojo before allowing it here.
 [package.run-dependencies]
 mojo = ">=1.3.0,<1.4.0.dev0"
+openssl = ">=3,<4"  # Loaded only for `https`.
+ca-certificates = "*"

@@ -26,7 +26,8 @@ struct Pusher(Copyable):
 
     var _endpoint: HttpEndpoint
     var _grouping: List[Label]
-    var _authorization: String
+    var _headers: List[String]
+    """The names of the added headers."""
     var _registry: Registry
 
     def __init__(
@@ -40,8 +41,7 @@ struct Pusher(Copyable):
 
         Args:
             url: The address of the Pushgateway, such as
-                `http://localhost:9091`. `https` isn't
-                supported yet.
+                `http://localhost:9091` or `https://push.example.com`.
             job: The value of the `job` label.
             registry: What to push.
 
@@ -55,7 +55,7 @@ struct Pusher(Copyable):
         except error:
             raise PushError(.invalid_url, error.detail)
         self._grouping = [Label("job", job)]
-        self._authorization = ""
+        self._headers = []
         self._registry = registry.resolve()
 
     def group_by(mut self, name: String, value: String) raises PushError:
@@ -79,16 +79,47 @@ struct Pusher(Copyable):
                 )
         self._grouping.append(Label(name, value))
 
-    def basic_auth(mut self, username: String, password: String):
-        """Sends a user name and password with each request. They aren't
-        encrypted, since this can't use `https`.
+    def set_header(mut self, name: String, value: String) raises PushError:
+        """Sends a header with each request, such as `Authorization`.
+
+        Use `https` for secrets: with `http`, anyone on the way can read them.
+
+        Args:
+            name: The header's name.
+            value: The header's value.
+
+        Raises:
+            If the name or value isn't valid, or the header is already set.
+        """
+        for header in self._headers:
+            if header.lower() == name.lower():
+                raise PushError(
+                    .invalid_header,
+                    String(t"the header '{name}' is already set"),
+                )
+        try:
+            self._endpoint.add_header(name, value)
+        except error:
+            raise PushError(.invalid_header, error.detail)
+        self._headers.append(name)
+
+    def basic_auth(
+        mut self, username: String, password: String
+    ) raises PushError:
+        """Sends a user name and password with each request.
+
+        Use `https` for them: with `http`, anyone on the way can read them.
 
         Args:
             username: The user name.
             password: The password.
+
+        Raises:
+            If the header `Authorization` is already set.
         """
-        self._authorization = "Basic " + b64encode(
-            String(username, ":", password)
+        self.set_header(
+            "Authorization",
+            "Basic " + b64encode(String(username, ":", password)),
         )
 
     def push(self) raises PushError:
@@ -149,7 +180,6 @@ struct Pusher(Copyable):
                 self._path(),
                 body,
                 content_type=Format.protobuf.content_type(),
-                authorization=self._authorization,
             )
         except error:
             raise PushError(.connection, error.detail)

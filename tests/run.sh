@@ -13,6 +13,8 @@ python3 docs/generate.py --check || status=1
 # The files that the example generated have to be current.
 mojo run -I . examples/http_server.mojo check || status=1
 
+python3 tests/tls/run.py || status=1
+
 for test in tests/test_*.mojo; do
     mojo run -D ASSERT=all -I . "$test" || status=1
 done

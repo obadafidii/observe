@@ -5,7 +5,9 @@ enum TraceErrorKind(Equatable, ImplicitlyCopyable):
     """Why a tracer can't be created."""
 
     case invalid_url
-    """The address isn't an `http` URL."""
+    """The address isn't an `http` or `https` URL."""
+    case invalid_header
+    """A header can't be sent."""
     case invalid_sample
     """The share of traces to record isn't from 0 to 1."""
     case no_thread
@@ -30,6 +32,8 @@ struct TraceError(Copyable, Equatable, Writable):
         match self.kind:
             case .invalid_url:
                 writer.write(t"invalid URL for traces: {self.detail}")
+            case .invalid_header:
+                writer.write(t"cannot send traces: {self.detail}")
             case .invalid_sample:
                 writer.write(t"sample must be from 0 to 1, got: {self.detail}")
             case .no_thread:

@@ -11,7 +11,7 @@
   <a href="pixi.toml"><img src="https://img.shields.io/badge/mojo-1.3-F0562B.svg" alt="Mojo 1.3"></a>
 </p>
 
-Observability for Mojo services in one package: Prometheus metrics, structured logs, traces, and the Grafana dashboards and alerts to go with them. It needs nothing beyond the standard library.
+Observability for Mojo services in one package: Prometheus metrics, structured logs, traces, and the Grafana dashboards and alerts to go with them. It's all Mojo, and only `https` needs a library, OpenSSL.
 
 ```mojo
 from observe import CounterVec, HistogramVec, MetricsServer
@@ -93,8 +93,8 @@ except error:
 
 ## Limits
 
-- `MetricsServer`, `Pusher` and `Tracer` have no TLS. Send traces to a collector on the same machine or network, such as Grafana Alloy, and let it use `https`.
-- `MetricsServer` binds every interface unless you pass `host=.localhost`. It has no authentication.
+- `MetricsServer` has no TLS or authentication, and binds every interface unless you pass `host=.localhost`. Keep its port away from the public, or put it behind a proxy.
+- `Tracer` and `Pusher` use `https` through OpenSSL 3. They can't send a client certificate.
 - The default registry, sockets and mutex use standard library APIs that Mojo still marks private or experimental (`_Global`, `std.experimental`), so a new Mojo release can break them. So does `MetricsServer`'s socket timeout.
 - Alerts are Prometheus rules. Grafana shows them, but Grafana-managed alerts aren't generated.
 - Spans have no events or links.

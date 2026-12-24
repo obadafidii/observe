@@ -52,7 +52,9 @@ enum PushErrorKind(Equatable, ImplicitlyCopyable):
     """Why a push to a Pushgateway failed."""
 
     case invalid_url
-    """The address isn't an `http` URL."""
+    """The address isn't an `http` or `https` URL."""
+    case invalid_header
+    """A header can't be sent."""
     case invalid_grouping
     """A grouping label is invalid, repeated or already on a metric."""
     case connection
@@ -92,6 +94,8 @@ struct PushError(Copyable, Equatable, Writable):
         match self.kind:
             case .invalid_url:
                 writer.write(t"invalid Pushgateway URL: {self.detail}")
+            case .invalid_header:
+                writer.write(t"cannot push: {self.detail}")
             case .invalid_grouping:
                 writer.write(t"invalid Pushgateway group: {self.detail}")
             case .connection:

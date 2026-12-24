@@ -31,6 +31,28 @@ with tracer.span("POST /orders", traceparent=request_header) as request:
   such as at the end of `main`. Call `flush()` first if you end the program
   with `exit()`.
 
+## Hosted services
+
+Grafana Cloud and others take OTLP over `https`, with a header that says who
+you are:
+
+```mojo
+var tracer = Tracer(
+    "checkout",
+    endpoint="https://otlp.example.com/otlp",
+    headers={"Authorization": "Basic " + getenv("OTLP_TOKEN")},
+)
+```
+
+Or set `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_HEADERS`, which
+these services often show ready to copy, and write only `Tracer("checkout")`.
+
+- `https` needs OpenSSL 3, which comes with the `observe` package. If you copy
+  your program to another machine, that needs it too, along with the root
+  certificates (`ca-certificates` on Linux).
+- The server's certificate is always checked. To trust one of your own, name
+  its file in the environment variable `SSL_CERT_FILE`.
+
 ## From a dashboard to a request
 
 Give the trace to the logs and to an exemplar too:
@@ -74,16 +96,23 @@ that for up to a second.
 #### `Tracer()`
 
 ```mojo
-Tracer(service: String, *, endpoint: String = "", sample: Float64 = 1)
+Tracer(
+    service: String,
+    *,
+    endpoint: String = "",
+    headers: Dict[String, String] = Dict(List(__list_literal__=NoneType(None)), List(__list_literal__=NoneType(None)), NoneType(None)),
+    sample: Float64 = 1,
+)
 ```
 
 Creates a tracer. It doesn't connect until there is a span to send.
 
 - `service`: The name of your service. Use the same one as for its `Logger` and its job in Prometheus.
-- `endpoint`: The address of the collector. If it's empty, that's the environment variable `OTEL_EXPORTER_OTLP_ENDPOINT`, or else `http://localhost:4318`. `https` isn't supported yet.
+- `endpoint`: The address of the collector. If it's empty, that's the environment variable `OTEL_EXPORTER_OTLP_ENDPOINT`, or else `http://localhost:4318`.
+- `headers`: Headers for each request, such as `Authorization`. If there are none, they come from the environment variable `OTEL_EXPORTER_OTLP_HEADERS`, as `name=value,name=value`.
 - `sample`: The share of new traces to record, from 0 to 1. A trace that another service started follows that service's choice.
 
-**Raises:** if the endpoint isn't valid, `sample` isn't from 0 to 1, or the
+**Raises:** if the endpoint or a header isn't valid, `sample` isn't from 0 to 1, or the
 thread can't start.
 
 #### `span()`
@@ -298,7 +327,8 @@ Fields:
 
 Why a tracer can't be created.
 
-- `.invalid_url`: The address isn't an `http` URL.
+- `.invalid_url`: The address isn't an `http` or `https` URL.
+- `.invalid_header`: A header can't be sent.
 - `.invalid_sample`: The share of traces to record isn't from 0 to 1.
 - `.no_thread`: The system can't start the thread that sends the spans.
 

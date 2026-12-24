@@ -29,6 +29,28 @@ with tracer.span("POST /orders", traceparent=request_header) as request:
   such as at the end of `main`. Call `flush()` first if you end the program
   with `exit()`.
 
+## Hosted services
+
+Grafana Cloud and others take OTLP over `https`, with a header that says who
+you are:
+
+```mojo
+var tracer = Tracer(
+    "checkout",
+    endpoint="https://otlp.example.com/otlp",
+    headers={"Authorization": "Basic " + getenv("OTLP_TOKEN")},
+)
+```
+
+Or set `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_HEADERS`, which
+these services often show ready to copy, and write only `Tracer("checkout")`.
+
+- `https` needs OpenSSL 3, which comes with the `observe` package. If you copy
+  your program to another machine, that needs it too, along with the root
+  certificates (`ca-certificates` on Linux).
+- The server's certificate is always checked. To trust one of your own, name
+  its file in the environment variable `SSL_CERT_FILE`.
+
 ## From a dashboard to a request
 
 Give the trace to the logs and to an exemplar too:

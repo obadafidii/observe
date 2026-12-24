@@ -220,7 +220,7 @@ def _is_sample_error(error: TraceError) -> Bool:
 
 def test_settings() raises:
     with assert_raises(check=_is_url_error):
-        _ = Tracer("shop", endpoint="https://x")
+        _ = Tracer("shop", endpoint="https://x y")
     with assert_raises(check=_is_sample_error):
         _ = Tracer("shop", sample=1.5)
     with assert_raises(check=_is_sample_error):
