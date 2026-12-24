@@ -1,5 +1,6 @@
 """Observability for Mojo services, in one package."""
 
+from .logs import Logger, LogLevel, LogStream
 from .metrics import (
     Bucket,
     Collector,
@@ -45,3 +46,5 @@ from .metrics import (
     exponential_buckets,
     linear_buckets,
 )
+from .traces import TraceContext
+from .value import FieldValue
