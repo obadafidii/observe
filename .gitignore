@@ -3,4 +3,6 @@
 *.mojoc
 .DS_Store
 /examples/grafana/logs/
+/tests/servers/build/
+/tests/servers/certificates/
 __pycache__/

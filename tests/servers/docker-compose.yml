@@ -1,0 +1,16 @@
+# What the tests need on top of examples/grafana/docker-compose.yml.
+# Compose reads the paths from that file's folder.
+services:
+  pushgateway:
+    image: prom/pushgateway:v1.11.4
+    ports: ["127.0.0.1:9091:9091"]
+  collector:
+    image: otel/opentelemetry-collector-contrib:0.167.0
+    command: [--config=/etc/collector.yml]
+    environment:
+      CERTIFICATES: /certificates
+      TEMPO: http://tempo:4318
+    ports: ["127.0.0.1:4319:4319"]
+    volumes:
+      - ../../tests/servers/collector.yml:/etc/collector.yml:ro
+      - ../../tests/servers/certificates:/certificates:ro

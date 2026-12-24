@@ -29,6 +29,30 @@ jobs:
       - uses: prefix-dev/setup-pixi@v0.11.4
       - run: pixi run test
 
+  servers:
+    name: Real servers
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: prefix-dev/setup-pixi@v0.11.4
+      - run: pixi run test-servers
+
+  flare:
+    name: flare on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: prefix-dev/setup-pixi@v0.11.4
+        with:
+          environments: flare
+      - run: pixi run -e flare test-flare
+
   # Mojo has no version for Windows itself yet, so its users run it in WSL.
   windows:
     name: Windows (WSL)

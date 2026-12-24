@@ -1,0 +1,23 @@
+# Takes traces over https from clients with the right token, for Tempo.
+extensions:
+  bearertokenauth:
+    token: test-token
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4319
+        auth:
+          authenticator: bearertokenauth
+        tls:
+          cert_file: ${env:CERTIFICATES}/good.pem
+          key_file: ${env:CERTIFICATES}/good.key
+exporters:
+  otlp_http:
+    endpoint: ${env:TEMPO}
+service:
+  extensions: [bearertokenauth]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      exporters: [otlp_http]
