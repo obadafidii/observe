@@ -1,0 +1,5 @@
+.pixi/
+*.out
+*.mojoc
+.DS_Store
+/examples/grafana/logs/

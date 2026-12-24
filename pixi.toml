@@ -1,0 +1,17 @@
+[workspace]
+name = "mojoorb"
+version = "0.2.0"
+description = "Observability for Mojo services"
+license = "Apache-2.0"
+channels = ["https://conda.modular.com/max", "conda-forge"]
+platforms = ["osx-arm64", "linux-64", "linux-aarch64"]
+
+[dependencies]
+mojo = ">=1.3.0,<2"
+
+[tasks]
+test = "bash tests/run.sh"
+bench = "mojo build -I . benchmarks/bench.mojo -o bench.out && ./bench.out"
+example = "mojo run -I . examples/http_server.mojo"
+package = "mojo precompile mojoorb -o mojoorb.mojoc"
+format = "mojo format mojoorb tests examples benchmarks"
