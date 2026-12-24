@@ -1,4 +1,15 @@
-# observe
+<p align="center">
+  <img src="docs/logo.svg" alt="A flame with a microscope inside" width="180">
+</p>
+
+<h1 align="center">observe</h1>
+
+<p align="center">
+  <a href="https://github.com/obadafidii/observe/actions/workflows/test.yml"><img src="https://github.com/obadafidii/observe/actions/workflows/test.yml/badge.svg?branch=main" alt="Tests"></a>
+  <a href="docs"><img src="https://img.shields.io/badge/docs-4%20guides-2F81F7.svg" alt="Docs: 4 guides"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-F2A31B.svg" alt="License: Apache 2.0"></a>
+  <a href="pixi.toml"><img src="https://img.shields.io/badge/mojo-1.3-F0562B.svg" alt="Mojo 1.3"></a>
+</p>
 
 Observability for Mojo services in one package: Prometheus metrics, structured logs, traces, and the Grafana dashboards and alerts to go with them. It needs nothing beyond the standard library.
 
@@ -63,6 +74,8 @@ docker compose -f examples/grafana/docker-compose.yml up
 
 Open http://localhost:3000/d/observe-demo-shop. Each dot on "HTTP request duration, p95 by method" is a request: click it, then "Trace of this request" to see where its time went, or "Logs of this request". To write the dashboard and alerts again after changing the metrics, add `generate` to the first command.
 
+For a real web server, [examples/flare](examples/flare/server.mojo) connects observe to [flare](https://github.com/ehsanmok/flare), with metrics, logs and a trace for each request.
+
 ## Errors
 
 Metrics raise a `MetricError`, pushes a `PushError`, alerts an `AlertError`, a tracer a `TraceError`, and saving or checking a file a `FileError`. All have a `kind` to match on:
@@ -90,7 +103,7 @@ except error:
 
 ## Development
 
-Needs Mojo 1.3.0 or later.
+Needs Mojo 1.3.
 
 ```sh
 pixi run test

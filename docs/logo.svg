@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 460" role="img" aria-label="A flame with a microscope inside">
+  <path fill="#F0562B" d="M206 10C222 78 262 108 300 150C306 130 306 112 300 92C352 142 380 206 380 274C380 382 300 450 200 450S20 382 20 274C20 206 56 164 84 118C92 142 102 156 118 168C120 104 152 48 206 10Z"/>
+  <path fill="#FFC23C" d="M204 150C216 190 246 208 276 236C312 268 330 296 330 330C330 398 274 438 200 438S70 398 70 330C70 256 150 222 204 150Z"/>
+  <g fill="none" stroke="#1B2440" stroke-linecap="round">
+    <path stroke-width="20" d="M206 260C286 240 316 352 246 402"/>
+    <path stroke-width="22" d="M132 408H270"/>
+    <path stroke-width="14" d="M138 368H224"/>
+  </g>
+  <g fill="#1B2440" transform="translate(150 212) rotate(-32)">
+    <rect x="-20" y="-12" width="40" height="22" rx="7"/>
+    <rect x="-13" y="6" width="26" height="30"/>
+    <rect x="-23" y="32" width="46" height="70" rx="9"/>
+    <rect x="-12" y="106" width="24" height="26" rx="5"/>
+  </g>
+</svg>
