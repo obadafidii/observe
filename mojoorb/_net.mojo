@@ -1,7 +1,9 @@
-"""Socket timeouts and host name lookup, which `std.net` doesn't have yet."""
+"""Socket timeouts and host name lookup, which `std.net` doesn't have yet, and
+an `accept()` that works beside other network libraries."""
 
-from std.ffi import c_int, external_call
-from std.io import IOError
+from std.experimental.net.blocking import TCPListener, TCPStream
+from std.ffi import OwnedDLHandle, c_int, external_call
+from std.io import FileDescriptor, IOError, RawFileDescriptor
 from std.memory import Pointer
 from std.net import Ipv4Addr, Ipv6Addr, SocketAddr
 from std.net._socket import Socket as _Socket
@@ -38,6 +40,38 @@ struct _Timeout[linux: c_int, macos: c_int](SettableSocketOption):
 
 comptime ReceiveTimeout = _Timeout[20, 0x1006]
 comptime SendTimeout = _Timeout[21, 0x1005]
+
+
+def accept(listener: TCPListener) raises -> TCPStream:
+    """Waits for a client.
+
+    `TCPListener.accept()` does the same, but no program can use it together
+    with a library that declares the C function in another way, as flare does:
+    Mojo then refuses to compile it. Looking the function up while the program
+    runs declares nothing.
+    """
+    var libc = OwnedDLHandle()
+    var fd = listener._socket.unsafe_fd()
+    var client: c_int
+    # Null pointers, since nobody needs the client's address. Programs that
+    # this one starts mustn't inherit the socket, hence the flags.
+    comptime if CompilationTarget.is_linux():
+        comptime close_on_exec = c_int(0x80000)  # SOCK_CLOEXEC
+        client = libc.get_function[c_int]("accept4")(
+            fd, Int(0), Int(0), close_on_exec
+        )
+    elif CompilationTarget.is_macos():
+        client = libc.get_function[c_int]("accept")(fd, Int(0), Int(0))
+        if client >= 0:
+            comptime set_close_on_exec = 0x20006601  # FIOCLEX
+            _ = libc.get_function[c_int]("ioctl")(client, set_close_on_exec)
+    else:
+        CompilationTarget.unsupported_target_error[operation="accept"]()
+    if client < 0:
+        raise IOError.last_os_error("accept")
+    # SAFETY: The descriptor is new, so nothing else closes it.
+    var owned = FileDescriptor(unsafe_raw_fd=RawFileDescriptor(client))
+    return TCPStream(_Socket(owned^))
 
 
 def _read[T: ImplicitlyCopyable](address: Int) -> T:

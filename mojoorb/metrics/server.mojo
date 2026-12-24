@@ -9,7 +9,7 @@ from std.memory import ArcPointer, OwnedPointer, Pointer
 from std.net import Ipv4Addr, SocketAddrV4
 from std.time import perf_counter_ns, sleep
 
-from .._net import ReceiveTimeout, SendTimeout
+from .._net import ReceiveTimeout, SendTimeout, accept
 from .format import Format
 from .registry import Registry, RegistryChoice
 
@@ -124,7 +124,7 @@ def _serve(state: _StatePtr):
             sleep(0.01)
             continue
         try:
-            var stream, _ = state[].listener.accept()
+            var stream = accept(state[].listener)
             if state[].is_stopping():
                 break
             _answer_on_thread(_Connection(state, stream^))
