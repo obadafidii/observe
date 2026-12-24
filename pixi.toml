@@ -17,9 +17,11 @@ openssl = ">=3,<4"
 [tasks]
 test = "bash tests/run.sh"
 bench = "mojo build -I . benchmarks/bench.mojo -o bench.out && ./bench.out"
+demo = "bash examples/demo/run.sh"  # Needs Docker.
 example = "mojo run -I . examples/http_server.mojo"
 format = "mojo format observe tests examples benchmarks"
 test-servers = "python3 tests/servers/run.py"  # Needs Docker.
+test-demo = "python3 tests/demo.py"  # Needs Docker.
 
 # For the example with a real web server. There's no flare for Linux on ARM.
 [feature.flare]

@@ -3,6 +3,10 @@
 Run them from the repository's folder, such as with
 `pixi run mojo run -I . examples/metrics.mojo`.
 
+Start with `pixi run demo`. It runs [demo/shop.mojo](demo/shop.mojo), which sends
+metrics, logs and traces, and opens its dashboard in your browser. It needs
+Docker.
+
 | | |
 | --- | --- |
 | [metrics.mojo](metrics.mojo) | Counters, gauges and histograms, served to Prometheus |

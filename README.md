@@ -91,7 +91,16 @@ They read the standard `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADER
 
 ## Try it
 
-With Docker running:
+With [Pixi](https://pixi.sh) installed and Docker running:
+
+```sh
+git clone https://github.com/obadafidii/observe && cd observe
+pixi run demo
+```
+
+That runs [a small program](examples/demo/shop.mojo) and opens its dashboard in your browser. The first time, it downloads Grafana, which is about 1 GB.
+
+There's a bigger demo too, with separate servers for metrics, logs and traces:
 
 ```sh
 pixi run mojo run -I . examples/http_server.mojo  # leave this running
