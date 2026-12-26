@@ -1,6 +1,11 @@
-"""The OTLP JSON form of metrics, whose 64-bit integers are strings."""
+"""The OTLP JSON form of metrics.
 
-from std.math import isinf, isnan
+- The fields: https://github.com/open-telemetry/opentelemetry-proto/blob/v1.9.0/opentelemetry/proto/metrics/v1/metrics.proto
+- How they look in JSON, where 64-bit integers are strings:
+  https://opentelemetry.io/docs/specs/otlp/#json-protobuf-encoding
+"""
+
+from std.math import ceildiv, isinf, isnan
 
 from .._json import write_json_string
 from .family import (
@@ -34,10 +39,12 @@ def metric_to_otlp(family: MetricFamily, now: Float64) -> String:
     out.write(',"description":')
     write_json_string(out, family.help)
     out.write(',"unit":"', _unit(family.name), '"')
+    # 2 is AGGREGATION_TEMPORALITY_CUMULATIVE, so each value is the total since
+    # the start:
+    # https://github.com/open-telemetry/opentelemetry-proto/blob/v1.9.0/opentelemetry/proto/metrics/v1/metrics.proto#L360
     match family.type:
         case .counter:
-            # 2 means that each value is the total since the start.
-            out.write(',"sum":{"aggregationTemporality":2,"isMonotonic":true')
+            out.write(',"sum":{"aggregationTemporality":2,"isMonotonic":true,')
         case .gauge | .untyped:
             out.write(',"gauge":{')
         case .histogram:
@@ -45,14 +52,9 @@ def metric_to_otlp(family: MetricFamily, now: Float64) -> String:
                 out.write(',"exponentialHistogram":{')
             else:
                 out.write(',"histogram":{')
-            out.write('"aggregationTemporality":2')
+            out.write('"aggregationTemporality":2,')
         case .summary:
             out.write(',"summary":{')
-    match family.type:
-        case .gauge | .untyped | .summary:
-            pass
-        case _:
-            out.write(",")
     out.write('"dataPoints":[')
     for i in range(len(family.metrics)):
         if i > 0:
@@ -164,6 +166,10 @@ def _is_hex(text: String, length: Int) -> Bool:
 
 
 def _write_buckets(mut out: String, metric: Metric):
+    """Writes the buckets of a classic histogram. Prometheus counts each
+    measurement in every bucket above it too, and OTLP only in its own:
+    https://opentelemetry.io/docs/specs/otel/metrics/data-model/#histogram
+    """
     var bounds = String()
     var counts = String()
     var exemplars = List[Exemplar]()
@@ -184,6 +190,12 @@ def _write_buckets(mut out: String, metric: Metric):
 
 
 def _write_native(mut out: String, native: NativeBuckets):
+    """Writes the buckets of a native histogram, which OTLP calls exponential.
+    Prometheus's schema is the same number as OTLP's scale.
+
+    - https://opentelemetry.io/docs/specs/otel/metrics/data-model/#exponentialhistogram
+    - https://prometheus.io/docs/specs/native_histograms/#schema
+    """
     var scale = native.schema
     var positive = native.positive.copy()
     var negative = native.negative.copy()
@@ -209,11 +221,14 @@ def _width(buckets: List[NativeBucket]) -> Int:
 
 
 def _merge(buckets: List[NativeBucket]) -> List[NativeBucket]:
-    """Returns the buckets at half the resolution."""
+    """Returns the buckets at half the resolution, which is one scale less.
+    Each new bucket covers exactly two old ones:
+    https://opentelemetry.io/docs/specs/otel/metrics/data-model/#exponential-scale
+    """
     var out = List[NativeBucket]()
     for bucket in buckets:
-        # An index names the upper bound, so 1 and 2 become 1.
-        var index = (bucket.index + 1) >> 1
+        # 1 and 2 become 1, and 3 and 4 become 2.
+        var index = ceildiv(bucket.index, 2)
         if len(out) > 0 and out[len(out) - 1].index == index:
             out[len(out) - 1].count += bucket.count
         else:
@@ -226,9 +241,13 @@ def _write_side(
 ):
     if len(buckets) == 0:
         return
-    # OTLP names a bucket by its lower bound, which is one less.
+    # Prometheus numbers a bucket by its upper bound, and OTLP by its lower
+    # one. So the same bucket has a number that is one less in OTLP:
+    # - https://prometheus.io/docs/specs/native_histograms/#opentelemetry-interoperability
+    # - https://opentelemetry.io/docs/specs/otel/metrics/data-model/#exponential-buckets
     var first = buckets[0].index
-    out.write(',"', name, '":{"offset":', first - 1, ',"bucketCounts":[')
+    var offset = first - 1
+    out.write(',"', name, '":{"offset":', offset, ',"bucketCounts":[')
     var next_index = first
     for bucket in buckets:
         while next_index < bucket.index:

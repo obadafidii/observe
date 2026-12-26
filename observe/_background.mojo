@@ -1,9 +1,13 @@
-"""Threads that work in the background until their owner is gone."""
+"""Threads that work in the background until their owner is gone.
+
+This uses POSIX threads:
+https://pubs.opengroup.org/onlinepubs/9799919799/functions/pthread_create.html
+"""
 
 from std.atomic import Atomic
 from std.ffi import ErrNo, c_int, external_call
 from std.io import IOError
-from std.memory import ArcPointer, Pointer
+from std.memory import ArcPointer, OwnedPointer, Pointer
 from std.time import perf_counter_ns, sleep
 
 from .errors import OtlpError
@@ -34,44 +38,46 @@ struct Shared[State: Movable & Deinitable](Movable):
         return Atomic[UInt32].load(Pointer(to=self._is_stopping)) != 0
 
 
-struct BackgroundThread[
-    State: Movable & Deinitable,
-    run: def(ArcPointer[Shared[State]]) thin -> None,
-](Movable):
-    """A thread that calls `run`. Destroying this asks `run` to return, and
-    waits for that for up to a second.
+@fieldwise_init
+struct _Start[State: Movable & Deinitable](Movable):
+    """What a new thread gets: the function to call, and its argument."""
+
+    var run: def(ArcPointer[Shared[Self.State]]) thin -> None
+    var shared: ArcPointer[Shared[Self.State]]
+
+
+struct BackgroundThread[State: Movable & Deinitable](Movable):
+    """A thread that calls `run(shared)`. Destroying this asks `run` to return,
+    and waits for that for up to a second.
 
     The thread can't just go on until the program exits: `mojo run` unloads
     the code when `main` returns, which would crash a thread that still runs
     it.
     """
 
-    comptime _StatePtr = ArcPointer[Shared[Self.State]]
-
-    var _shared: Self._StatePtr
+    var _shared: ArcPointer[Shared[Self.State]]
     var _id: Int
 
     def __init__(
-        out self, shared: ArcPointer[Shared[Self.State]]
+        out self,
+        run: def(ArcPointer[Shared[Self.State]]) thin -> None,
+        shared: ArcPointer[Shared[Self.State]],
     ) raises OtlpError:
         self._shared = shared
-        # SAFETY: The thread owns this reference, and drops it when it returns.
-        var for_thread = shared
-        var raw = (
-            for_thread
-            ^.unsafe_take_allocation().unsafe_leak().unsafe_bitcast[NoneType]()
-        )
         self._id = 0
+        # SAFETY: The thread owns this, and drops it when it returns.
+        var raw = (
+            OwnedPointer(_Start(run, shared))
+            .unsafe_take_allocation()
+            .unsafe_leak()
+            .unsafe_bitcast[NoneType]()
+        )
         var error = external_call["pthread_create", c_int](
-            Pointer(to=self._id), Int(0), _main[Self.State, Self.run], raw
+            Pointer(to=self._id), Int(0), _main[Self.State], raw
         )
         if error != 0:
-            # SAFETY: No thread started, so the reference is still unowned.
-            _ = Self._StatePtr(
-                unsafe_from_raw_pointer=raw.unsafe_bitcast[
-                    Self._StatePtr._inner_type
-                ]()
-            )
+            # SAFETY: No thread started, so nothing else owns this.
+            _ = OwnedPointer[_Start[Self.State]](unsafe_from_opaque_pointer=raw)
             var reason = IOError(
                 errno=ErrNo(Int(error)), operation="pthread_create"
             )
@@ -89,16 +95,11 @@ struct BackgroundThread[
         _ = external_call["pthread_join", c_int](self._id, Int(0))
 
 
-def _main[
-    State: Movable & Deinitable,
-    run: def(ArcPointer[Shared[State]]) thin -> None,
-](raw: _Raw) abi("C") -> Optional[_Raw]:
-    # SAFETY: `BackgroundThread` leaked this reference for the thread to own.
-    var shared = ArcPointer[Shared[State]](
-        unsafe_from_raw_pointer=raw.unsafe_bitcast[
-            ArcPointer[Shared[State]]._inner_type
-        ]()
-    )
-    run(shared)
+def _main[State: Movable & Deinitable](raw: _Raw) abi("C") -> Optional[_Raw]:
+    """The thread's first function, which C calls."""
+    # SAFETY: `BackgroundThread` leaked this for the thread to own.
+    var start = OwnedPointer[_Start[State]](unsafe_from_opaque_pointer=raw)
+    var shared = start[].shared
+    start[].run(shared)
     Atomic[UInt32].store(Pointer(to=shared[]._is_done), UInt32(1))
     return None

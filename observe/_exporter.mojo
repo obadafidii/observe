@@ -64,14 +64,14 @@ struct Exporter(ImplicitlyCopyable):
     gone."""
 
     var _shared: _StatePtr
-    var _thread: ArcPointer[BackgroundThread[_State, _send_until_stopped]]
+    var _thread: ArcPointer[BackgroundThread[_State]]
 
     def __init__(
         out self, var client: OtlpClient, *, service: String, noun: String
     ) raises OtlpError:
         self._shared = _StatePtr(Shared(_State(client^, service, noun)))
         self._thread = ArcPointer(
-            BackgroundThread[_State, _send_until_stopped](self._shared)
+            BackgroundThread(_send_until_stopped, self._shared)
         )
 
     def add(self, var item: String):

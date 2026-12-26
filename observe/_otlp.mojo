@@ -1,5 +1,10 @@
 """What traces, metrics and logs have in common when they're sent as OTLP over
-HTTP: where to, on whose behalf, and what the answer means."""
+HTTP: where to, on whose behalf, and what the answer means.
+
+- The protocol: https://opentelemetry.io/docs/specs/otlp/#otlphttp
+- The environment variables:
+  https://opentelemetry.io/docs/specs/otel/protocol/exporter/#configuration-options
+"""
 
 from std.ffi import _Global
 from std.os import abort, getenv
@@ -16,6 +21,10 @@ enum Signal(Equatable, ImplicitlyCopyable):
     case logs
 
     def path(self) -> StaticString:
+        """Returns the default path.
+
+        https://opentelemetry.io/docs/specs/otlp/#otlphttp-request
+        """
         match self:
             case .traces:
                 return "/v1/traces"
@@ -94,7 +103,8 @@ struct OtlpClient(Copyable):
         if url.byte_length() == 0:
             url = getenv(signal._variable("ENDPOINT"))
             if url.byte_length() > 0:
-                # This one is used as it is.
+                # This one is used as it is, without `/v1/traces`:
+                # https://opentelemetry.io/docs/specs/otel/protocol/exporter/#endpoint-urls-for-otlphttp
                 self._path = ""
         if url.byte_length() == 0:
             url = getenv("OTEL_EXPORTER_OTLP_ENDPOINT")
@@ -130,8 +140,8 @@ struct OtlpClient(Copyable):
             )
             match response.status:
                 case 200 | 202 | 204:
-                    # For example {"partialSuccess":{"rejectedSpans":"2",...}}
                     return SendResult(True, False, _rejection(response.body))
+                # https://opentelemetry.io/docs/specs/otlp/#retryable-response-codes
                 case 408 | 429 | 502 | 503 | 504:
                     return SendResult(False, True, String(response.status))
                 case _:
@@ -164,7 +174,9 @@ def _add_headers(
 
 def _rejection(body: String) -> String:
     """Returns the body of an answer if it says that some items were left out,
-    such as `{"partialSuccess":{"rejectedSpans":"2"}}`, or else nothing."""
+    such as `{"partialSuccess":{"rejectedSpans":"2"}}`, or else nothing:
+    https://opentelemetry.io/docs/specs/otlp/#partial-success-1
+    """
     guard case .some(start) = body.find('"rejected') else:
         return ""
     var rest = body[byte=start:]
@@ -175,7 +187,11 @@ def _rejection(body: String) -> String:
 
 
 def _resource(service: String) -> String:
-    """Returns who sends this, as OTLP JSON."""
+    """Returns who sends this, as OTLP JSON. The names of the attributes:
+
+    - https://opentelemetry.io/docs/specs/semconv/resource/#service
+    - https://opentelemetry.io/docs/specs/semconv/resource/#telemetry-sdk
+    """
     var out = String('{"attributes":[')
     _write_attribute(out, "service.name", service)
     out.write(",")
@@ -218,7 +234,9 @@ def _write_attribute(mut out: String, name: String, value: String):
 
 
 def _new_instance_id() -> String:
-    """Returns a random UUID."""
+    """Returns a random UUID, version 4:
+    https://www.rfc-editor.org/rfc/rfc9562#section-5.4
+    """
     comptime digits = "0123456789abcdef"
     var words = random_words[2]()
     # The version, 4, and the variant.
@@ -246,7 +264,11 @@ def _instance_id() -> String:
 
 def _parse_pairs(list: String) -> List[Tuple[String, Optional[String]]]:
     """Parses `name=value,name=value`, whose values are encoded like those in
-    a URL. A name without a value has none."""
+    a URL. A name without a value has none.
+
+    - https://opentelemetry.io/docs/specs/otel/protocol/exporter/#specifying-headers-via-environment-variables
+    - https://opentelemetry.io/docs/specs/otel/resource/sdk/#specifying-resource-information-via-an-environment-variable
+    """
     var out = List[Tuple[String, Optional[String]]]()
     for part in list.split(","):
         var pair = String(part.strip())

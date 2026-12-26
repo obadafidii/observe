@@ -13,8 +13,9 @@ from .context import TraceContext, _write_hex
 
 
 comptime _max_each = 128
-"""The most events, and the most links, of a span. OpenTelemetry has the same
-limit. It keeps a loop from using up the memory."""
+"""The most events, and the most links, of a span, so that a loop can't use up
+the memory. 128 is OpenTelemetry's default:
+https://opentelemetry.io/docs/specs/otel/trace/sdk/#span-limits"""
 
 
 enum SpanKind(Equatable, ImplicitlyCopyable):
@@ -32,7 +33,9 @@ enum SpanKind(Equatable, ImplicitlyCopyable):
     """Handling a message from a queue."""
 
     def _number(self) -> Int:
-        """Returns the number that OTLP uses."""
+        """Returns the number that OTLP uses, from `enum SpanKind`:
+        https://github.com/open-telemetry/opentelemetry-proto/blob/v1.9.0/opentelemetry/proto/trace/v1/trace.proto#L153
+        """
         match self:
             case .internal:
                 return 1
@@ -331,7 +334,9 @@ def _write_list(
 
 def _to_json(state: _SpanState, progress: _Progress, nanos: Int) -> String:
     """Returns a finished span as OTLP JSON, whose 64-bit integers are
-    strings."""
+    strings:
+    https://opentelemetry.io/docs/specs/otlp/#json-protobuf-encoding
+    """
     var out = String(capacity_bytes=512)
     out.write('{"traceId":"', state.context.trace_id())
     out.write('","spanId":"', state.context.span_id())
@@ -354,7 +359,9 @@ def _to_json(state: _SpanState, progress: _Progress, nanos: Int) -> String:
     _write_list(out, "events", progress.events, progress.dropped_events)
     _write_list(out, "links", progress.links, progress.dropped_links)
     if case .some(message) = progress.error:
-        out.write(',"status":{"code":2,"message":')  # STATUS_CODE_ERROR
+        # 2 is STATUS_CODE_ERROR:
+        # https://github.com/open-telemetry/opentelemetry-proto/blob/v1.9.0/opentelemetry/proto/trace/v1/trace.proto#L323
+        out.write(',"status":{"code":2,"message":')
         write_json_string(out, message)
         out.write("}")
     out.write("}")

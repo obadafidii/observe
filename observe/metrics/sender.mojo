@@ -64,7 +64,7 @@ struct MetricsSender(ImplicitlyCopyable):
     """
 
     var _shared: _StatePtr
-    var _thread: ArcPointer[BackgroundThread[_State, _send_until_stopped]]
+    var _thread: ArcPointer[BackgroundThread[_State]]
 
     def __init__(
         out self,
@@ -109,7 +109,7 @@ struct MetricsSender(ImplicitlyCopyable):
             )
         )
         self._thread = ArcPointer(
-            BackgroundThread[_State, _send_until_stopped](self._shared)
+            BackgroundThread(_send_until_stopped, self._shared)
         )
 
     def __enter__(self) -> Self:
