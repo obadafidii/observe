@@ -79,8 +79,8 @@ AlertRules(job="checkout").save("checkout.rules.yml")
 There's a dashboard and alerts for `max serve` too, and you don't need to write any Mojo. With MAX running and Docker started:
 
 ```sh
-git clone https://github.com/obadafidii/observe
-docker compose -f observe/max/docker-compose.yml up
+git clone https://github.com/obadafidii/observe && cd observe
+docker compose -f max/docker-compose.yml up
 ```
 
 Open http://localhost:3000/d/observe-max. The [max](max) folder says what it shows, and how to use it with your own Grafana.
