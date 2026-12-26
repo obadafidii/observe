@@ -166,7 +166,9 @@ The tests run on Linux, macOS and Windows. Mojo runs on Windows through WSL, and
 ## AI Policy
 This code was AI-Generated but *Human* reviewed. I want anything that has to do with observability in Modular's world (Mojo services or Max services) to find it easy to use `observe` so I have a longer term commitment to this project.
 
-If you're contributing by raising a PR please kindly read the code your submitting and ensure it works. Please also watch the roadmap, I am not implementing all "fancy" features an observability library should have, so if you're AI comes up with a new "thing" that does not align with the goal and use of `observe` it _might_ be rejected.
+If you're contributing by raising a PR please kindly read the code your submitting and ensure it works. Please also watch the roadmap, I am not implementing all "fancy" features an observability library should have, so if you're AI comes up with a new "thing" that does not align with the goal and use of `observe` it _might_ be rejected. This [tweet](https://x.com/cuongleqq/status/2136665358589362450?Ki=h96UfzOqqTGsXI_ZV4Y&s=20) informs my belief on how observe should be built.
+
+This project uses [Modular's skills](https://github.com/modular/skills) you can install it in your coding environment.
 
 ## Roadmap
 [] Implement OTLP protobuf, gRPC and compression
