@@ -139,7 +139,7 @@ except error:
 
 ## Limits
 
-- `MetricsServer` has no TLS or authentication, and binds every interface unless you pass `host=.localhost`. Keep its port away from the public, or put it behind a proxy.
+- `MetricsServer` has no TLS or authentication, and binds every IPv4 interface unless you pass `host=.localhost`. Keep its port away from the public, or put it behind a proxy.
 - What sends uses `https` through OpenSSL 3. They can't send a client certificate.
 - The default registry, sockets and mutex use standard library APIs that Mojo still marks private or experimental (`_Global`, `std.experimental`), so a new Mojo release can break them. So does `MetricsServer`'s socket timeout.
 - Alerts are Prometheus rules. Grafana shows them, but Grafana-managed alerts aren't generated.
