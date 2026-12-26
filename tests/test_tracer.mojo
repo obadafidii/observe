@@ -192,6 +192,35 @@ def test_gives_up_when_rejected() raises:
     assert_true(tracer.flush())
 
 
+def test_collector_closes_late() raises:
+    var collector = Collector()
+    var tracer = Tracer("shop", endpoint=collector.url())
+    tracer.span("a").end()
+    var stream, _ = collector.listener.accept()
+    stream.write_all(
+        "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}".as_bytes()
+    )
+    # The answer is complete, so the open connection doesn't matter.
+    assert_true(tracer.flush(timeout=5))
+    _ = stream^
+
+
+def test_collector_answers_too_slowly() raises:
+    var collector = Collector()
+    var tracer = Tracer("shop", endpoint=collector.url())
+    tracer.span("a").end()
+    var stream, _ = collector.listener.accept()
+    stream.write_all("HTTP/1.1 200 OK\r\n".as_bytes())
+    with assert_raises():
+        # A byte each half second, until the tracer closes the connection.
+        for _ in range(30):
+            stream.write_all("x".as_bytes())
+            sleep(0.5)
+    # It sends the span again.
+    _ = collector.answer()
+    assert_true(tracer.flush())
+
+
 def test_limits_what_waits() raises:
     # Nothing listens on this port.
     var tracer = Tracer("shop", endpoint="http://127.0.0.1:1")

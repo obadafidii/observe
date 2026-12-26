@@ -1,13 +1,15 @@
 """A small HTTP/1.1 client, for sending metrics and traces."""
 
-from std.experimental.net.blocking import TCPStream
+from std.experimental.net.blocking import TCPSocket, TCPStream
 from std.io import IOError
 from std.net import SocketAddr
+from std.time import perf_counter_ns
 
-from ._net import ReceiveTimeout, SendTimeout, resolve
+from ._net import ConnectTimeout, ReceiveTimeout, SendTimeout, resolve
 from ._tls import Stream, TlsStream
 
 comptime _timeout_seconds = 10
+"""How long to wait for a connection, and then for the whole answer."""
 comptime _max_response_bytes = 64 * 1024
 
 
@@ -160,15 +162,21 @@ struct HttpEndpoint(Copyable):
                 .connection, String(t"cannot find host '{self._host}'")
             )
         var response: String
+        var start = perf_counter_ns()
         try:
             var stream = _connect(addresses)
-            stream.set_option[ReceiveTimeout](_timeout_seconds)
-            stream.set_option[SendTimeout](_timeout_seconds)
             if self._is_encrypted:
                 response = _exchange(TlsStream(stream^, self._host), head, body)
             else:
                 response = _exchange(_PlainStream(stream^), head, body)
         except error:
+            # The system's own words for this are "Resource temporarily
+            # unavailable" or "Operation now in progress".
+            if perf_counter_ns() - start >= _timeout_seconds * 1_000_000_000:
+                raise HttpError(
+                    .connection,
+                    String(t"no answer after {_timeout_seconds} seconds"),
+                )
             raise HttpError(.connection, String(error))
         return _parse_response(response)
 
@@ -192,12 +200,38 @@ def _exchange(
     stream.write_all(body)
     var response = List[Byte]()
     var buffer = List[Byte](length=4096, fill=0)
+    # The socket's timeout is for each read, so it never ends an answer that
+    # comes one byte at a time.
+    var deadline = perf_counter_ns() + _timeout_seconds * 1_000_000_000
     while len(response) < _max_response_bytes:
         var n = stream.read(buffer)
         if n == 0:
             break
         response.extend(Span(buffer)[:n])
+        if _is_complete(String(from_utf8_lossy=response)):
+            break
+        if perf_counter_ns() > deadline:
+            raise Error("the answer takes too long")
     return String(from_utf8_lossy=response)
+
+
+def _is_complete(response: String) -> Bool:
+    """Returns whether a response has all the bytes that its `Content-Length`
+    promises. Without that header, it ends when the server closes the
+    connection:
+    https://www.rfc-editor.org/rfc/rfc9112#section-6.3
+    """
+    guard case .some(end) = response.find("\r\n\r\n") else:
+        return False
+    var body_length = response.byte_length() - (end + 4)
+    for line in response[byte=:end].split("\r\n"):
+        var parts = line.split(":", 1)
+        if len(parts) == 2 and parts[0].lower() == "content-length":
+            try:
+                return body_length >= Int(parts[1].strip())
+            except:
+                return False
+    return False
 
 
 def _connect(addresses: List[SocketAddr]) raises IOError -> TCPStream:
@@ -205,10 +239,26 @@ def _connect(addresses: List[SocketAddr]) raises IOError -> TCPStream:
     var last = len(addresses) - 1
     for i in range(last):
         try:
-            return TCPStream(connect=addresses[i])
+            return _connect_to(addresses[i])
         except:
             pass  # Try the next one.
-    return TCPStream(connect=addresses[last])
+    return _connect_to(addresses[last])
+
+
+def _connect_to(address: SocketAddr) raises IOError -> TCPStream:
+    var socket = _new_socket(address)
+    socket.set_option[ConnectTimeout](_timeout_seconds)
+    socket.set_option[ReceiveTimeout](_timeout_seconds)
+    socket.set_option[SendTimeout](_timeout_seconds)
+    return socket^.connect(address)
+
+
+def _new_socket(address: SocketAddr) raises IOError -> TCPSocket:
+    match address:
+        case .v4(_):
+            return TCPSocket.v4()
+        case .v6(_):
+            return TCPSocket.v6()
 
 
 def _is_header_name(name: String) -> Bool:

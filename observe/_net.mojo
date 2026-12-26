@@ -42,6 +42,24 @@ comptime ReceiveTimeout = _Timeout[20, 0x1006]
 comptime SendTimeout = _Timeout[21, 0x1005]
 
 
+struct ConnectTimeout(SettableSocketOption):
+    """How long `connect()` waits, in whole seconds. By default, that's more
+    than a minute."""
+
+    comptime OptionType = Int
+
+    @staticmethod
+    def set_option(socket: _Socket, var option: Int) raises IOError:
+        comptime if CompilationTarget.is_macos():
+            # `TCP_CONNECTIONTIMEOUT` of `IPPROTO_TCP`:
+            # https://github.com/apple-oss-distributions/xnu/blob/main/bsd/netinet/tcp.h
+            socket.set_option(level=6, name=0x20, value=c_int(option))
+        else:
+            # `SO_SNDTIMEO` is for `connect()` too:
+            # https://man7.org/linux/man-pages/man7/socket.7.html
+            SendTimeout.set_option(socket, option)
+
+
 def accept(listener: TCPListener) raises -> TCPStream:
     """Waits for a client.
 
