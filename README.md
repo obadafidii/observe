@@ -74,7 +74,7 @@ Dashboard("Checkout", job="checkout", logs=True).save("checkout.json")
 AlertRules(job="checkout").save("checkout.rules.yml")
 ```
 
-## MAX
+## MAX (Experimental)
 
 There's a dashboard and alerts for `max serve` too, and you don't need to write any Mojo. With MAX running and Docker started:
 
