@@ -162,6 +162,19 @@ pixi run python docs/generate.py  # after changing the docs in the code
 
 The tests run on Linux, macOS and Windows. Mojo runs on Windows through WSL, and so does this.
 
+
+## AI Policy
+This code was AI-Generated but *Human* reviewed. I want anything that has to do with observability in Modular's world (Mojo services or Max services) to find it easy to use `observe` so I have a longer term commitment to this project.
+
+If you're contributing by raising a PR please kindly read the code your submitting and ensure it works. Please also watch the roadmap, I am not implementing all "fancy" features an observability library should have, so if you're AI comes up with a new "thing" that does not align with the goal and use of `observe` it _might_ be rejected.
+
+## Roadmap
+[] Implement OTLP protobuf, gRPC and compression
+
+[] Fix crash issue when `mojo run` is used.
+
+[] Implement grafana based alert rules.
+
 ## License
 
 [Apache 2.0](LICENSE). You can use, change and sell it, as long as you keep the license and [notices](NOTICE).
