@@ -210,7 +210,7 @@ struct NativeHistogram(ImplicitlyCopyable, Instrument, Observer):
                 buckets merge, which halves the precision.
             namespace: A prefix for the name, such as the application.
             subsystem: A second prefix, such as the component.
-            registry: Where to register it, or `None` for nowhere.
+            registry: Where to register it, or `.none` for nowhere.
 
         Raises:
             If the name is invalid or already registered, `bucket_factor`

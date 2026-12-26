@@ -69,7 +69,7 @@ def _is_exemplar_error(error: MetricError) -> Bool:
 
 
 def test_exemplar_limits() raises:
-    var c = Counter("c_total", "Help.", registry=None)
+    var c = Counter("c_total", "Help.", registry=.none)
     c.inc(1, exemplar=[Label("k", "é" * 127)])
     with assert_raises(check=_is_exemplar_error):
         c.inc(1, exemplar=[Label("k", "é" * 128)])
@@ -141,7 +141,7 @@ def _native(h: NativeHistogram) -> NativeBuckets:
 
 def test_native_histogram_indexes() raises:
     # A factor of 2 gives schema 0: bucket i ends at 2 ** i, inclusive.
-    var h = NativeHistogram("h", "Help.", bucket_factor=2, registry=None)
+    var h = NativeHistogram("h", "Help.", bucket_factor=2, registry=.none)
     for v in [0.0, 1e-300, 0.5, 0.75, 1.0, 1.5, 2.0, 2.1, -4.0]:
         h.observe(v)
     var n = _native(h)
@@ -164,17 +164,17 @@ def _is_bucket_error(error: MetricError) -> Bool:
 def test_native_histogram_schemas() raises:
     for pair in [(1.0001, 8), (1.1, 3), (2.0, 0), (4.0, -1), (1e9, -4)]:
         var h = NativeHistogram(
-            "h", "Help.", bucket_factor=pair[0], registry=None
+            "h", "Help.", bucket_factor=pair[0], registry=.none
         )
         assert_equal(_native(h).schema, pair[1])
     with assert_raises(check=_is_bucket_error):
-        _ = NativeHistogram("h", "Help.", bucket_factor=1, registry=None)
+        _ = NativeHistogram("h", "Help.", bucket_factor=1, registry=.none)
     with assert_raises(check=_is_bucket_error):
-        _ = NativeHistogram("h", "Help.", max_buckets=0, registry=None)
+        _ = NativeHistogram("h", "Help.", max_buckets=0, registry=.none)
 
 
 def test_native_histogram_limits_buckets() raises:
-    var h = NativeHistogram("h", "Help.", max_buckets=10, registry=None)
+    var h = NativeHistogram("h", "Help.", max_buckets=10, registry=.none)
     for i in range(1, 1001):
         h.observe(Float64(i))
     var n = _native(h)
@@ -187,7 +187,7 @@ def test_native_histogram_limits_buckets() raises:
 
 
 def test_native_histogram_special_values() raises:
-    var h = NativeHistogram("h", "Help.", bucket_factor=2, registry=None)
+    var h = NativeHistogram("h", "Help.", bucket_factor=2, registry=.none)
     var zero = Float64(0)
     h.observe(1 / zero)
     h.observe(-1 / zero)
@@ -201,7 +201,7 @@ def test_native_histogram_special_values() raises:
 
 
 def test_native_histogram_keeps_ten_exemplars() raises:
-    var h = NativeHistogram("h", "Help.", registry=None)
+    var h = NativeHistogram("h", "Help.", registry=.none)
     for i in range(12):
         h.observe(Float64(i), exemplar=[Label("id", String(i))])
     var n = _native(h)

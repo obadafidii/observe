@@ -89,7 +89,7 @@ def max_alerts(*, job: String, first_token: Float64 = 0) -> AlertRules:
     Returns:
         The rules.
     """
-    var alerts = AlertRules(job=job, registry=None)
+    var alerts = AlertRules(job=job, registry=.none)
     var filter = String(t'job="{job}"')
     var scope = Scope(filter, "5m")
     alerts._rules.append(

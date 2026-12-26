@@ -242,12 +242,13 @@ def default_registry() -> Registry:
         abort("observe: cannot create the default registry")
 
 
-struct RegistryChoice(Copyable):
+struct RegistryChoice(ImplicitlyCopyable):
     """The `registry` argument of a metric: the default registry, a given
     one, or none.
 
-    A `Registry` and `None` both convert to it. It exists because Mojo
-    evaluates default arguments at compile time, when there is no registry.
+    Pass `.default`, `.none`, or a `Registry`, which converts to it. It exists
+    because Mojo evaluates default arguments at compile time, when there is no
+    registry.
     """
 
     var _registry: Optional[Registry]
@@ -255,6 +256,8 @@ struct RegistryChoice(Copyable):
 
     comptime default = Self(_is_default=True)
     """The registry that `default_registry()` returns."""
+    comptime none = Self(_is_default=False)
+    """No registry, for a metric that nothing collects."""
 
     @doc_hidden
     def __init__(out self, *, _is_default: Bool):
@@ -271,17 +274,8 @@ struct RegistryChoice(Copyable):
         self._registry = registry
         self._is_default = False
 
-    @implicit
-    def __init__(out self, none: NoneType._mlir_type):
-        """Chooses not to register.
-
-        Args:
-            none: `None`.
-        """
-        self = Self(_is_default=False)
-
     def register(self, collector: Some[Collector]) raises MetricError:
-        """Registers a collector with the choice, if it isn't `None`.
+        """Registers a collector with the choice, if it isn't `.none`.
 
         Args:
             collector: The collector.
@@ -295,7 +289,7 @@ struct RegistryChoice(Copyable):
             registry.register(collector)
 
     def resolve(self) -> Registry:
-        """Returns the chosen registry, or a new empty one for `None`.
+        """Returns the chosen registry, or a new empty one for `.none`.
 
         Returns:
             The registry.

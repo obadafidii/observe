@@ -71,7 +71,7 @@ def test_headers_from_the_environment() raises:
 
 
 def test_pusher_headers() raises:
-    var pusher = Pusher("https://example.com", job="j", registry=None)
+    var pusher = Pusher("https://example.com", job="j", registry=.none)
     pusher.basic_auth("user", "pass")
     pusher.set_header("X-Scope-OrgID", "7")
     assert_equal(

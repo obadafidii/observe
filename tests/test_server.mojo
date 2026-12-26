@@ -84,7 +84,7 @@ def test_server() raises:
 
 
 def test_server_outlives_its_handle() raises:
-    var port = MetricsServer(port=0, host=.localhost, registry=None).port()
+    var port = MetricsServer(port=0, host=.localhost, registry=.none).port()
     assert_true(_get(port, "/metrics").startswith("HTTP/1.1 200 OK\r\n"))
 
 
@@ -93,7 +93,7 @@ def _connect(port: UInt16) raises IOError -> TCPStream:
 
 
 def test_slow_clients_hold_up_no_others() raises:
-    var server = MetricsServer(port=0, host=.localhost, registry=None)
+    var server = MetricsServer(port=0, host=.localhost, registry=.none)
     var port = server.port()
     # One says nothing, and one stops halfway.
     var silent = _connect(port)
@@ -118,7 +118,7 @@ def test_slow_clients_hold_up_no_others() raises:
 
 
 def test_more_clients_than_threads() raises:
-    var server = MetricsServer(port=0, host=.localhost, registry=None)
+    var server = MetricsServer(port=0, host=.localhost, registry=.none)
     var port = server.port()
     var silent = List[TCPStream]()
     for _ in range(70):

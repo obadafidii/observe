@@ -66,7 +66,7 @@ def test_namespace() raises:
 
 def test_invalid_name() raises:
     with assert_raises(error=MetricError(.invalid_name, "bad-name")):
-        _ = Counter("bad-name", "Help.", registry=None)
+        _ = Counter("bad-name", "Help.", registry=.none)
 
 
 def test_duplicates() raises:

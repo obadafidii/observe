@@ -24,7 +24,7 @@ from observe import (
 
 
 def test_counter() raises:
-    var c = Counter("c_total", "Help.", registry=None)
+    var c = Counter("c_total", "Help.", registry=.none)
     assert_equal(c.value(), 0)
     c.inc()
     c.inc(2)
@@ -36,7 +36,7 @@ def test_counter() raises:
 
 
 def test_counter_rejects_decrease() raises:
-    var c = Counter("c_total", "Help.", registry=None)
+    var c = Counter("c_total", "Help.", registry=.none)
     with assert_raises(error=MetricError(.decreased_counter, "-1.0")):
         c.inc(-1)
     with assert_raises(error=MetricError(.decreased_counter, "nan")):
@@ -45,14 +45,14 @@ def test_counter_rejects_decrease() raises:
 
 
 def test_copies_share_value() raises:
-    var a = Counter("c_total", "Help.", registry=None)
+    var a = Counter("c_total", "Help.", registry=.none)
     var b = a
     b.inc()
     assert_equal(a.value(), 1)
 
 
 def test_count_exceptions() raises:
-    var c = Counter("c_total", "Help.", registry=None)
+    var c = Counter("c_total", "Help.", registry=.none)
     with c.count_exceptions():
         pass
     assert_equal(c.value(), 0)
@@ -67,7 +67,7 @@ def test_count_exceptions() raises:
 
 
 def test_gauge() raises:
-    var g = Gauge("g", "Help.", registry=None)
+    var g = Gauge("g", "Help.", registry=.none)
     g.set(10)
     g.inc()
     g.inc(2.5)
@@ -111,10 +111,10 @@ def test_histogram_bounds_are_inclusive() raises:
 def test_histogram_binary_search_matches_scan() raises:
     # 40 buckets take the binary search, and 32 the scan.
     var big = Histogram(
-        "big", "Help.", buckets=linear_buckets(0, 1, 40), registry=None
+        "big", "Help.", buckets=linear_buckets(0, 1, 40), registry=.none
     )
     var small = Histogram(
-        "small", "Help.", buckets=linear_buckets(0, 1, 32), registry=None
+        "small", "Help.", buckets=linear_buckets(0, 1, 32), registry=.none
     )
     for i in range(-2, 66):
         var v = Float64(i) / 2
@@ -130,14 +130,14 @@ def test_histogram_validates_buckets() raises:
     with assert_raises(
         error=MetricError(.invalid_buckets, "bounds must strictly increase")
     ):
-        _ = Histogram("h", "Help.", buckets=[1, 1], registry=None)
+        _ = Histogram("h", "Help.", buckets=[1, 1], registry=.none)
     with assert_raises(
         error=MetricError(.invalid_buckets, "bounds must strictly increase")
     ):
-        _ = Histogram("h", "Help.", buckets=[2, 1], registry=None)
+        _ = Histogram("h", "Help.", buckets=[2, 1], registry=.none)
     # A final +Inf is accepted and not repeated.
     var h = Histogram(
-        "h", "Help.", buckets=[1, Float64(1) / Float64(0)], registry=None
+        "h", "Help.", buckets=[1, Float64(1) / Float64(0)], registry=.none
     )
     assert_equal(len(h.collect()[0].metrics[0].buckets), 2)
 
@@ -169,7 +169,7 @@ def test_summary() raises:
 
 
 def test_timer() raises:
-    var h = Histogram("h", "Help.", registry=None)
+    var h = Histogram("h", "Help.", registry=.none)
     with h.time():
         sleep(0.02)
     assert_equal(h.count(), 1)
@@ -180,7 +180,7 @@ def test_timer() raises:
     except:
         pass
     assert_equal(h.count(), 2)
-    var g = Gauge("g", "Help.", registry=None)
+    var g = Gauge("g", "Help.", registry=.none)
     with g.time():
         sleep(0.01)
     assert_true(g.value() >= 0.01)
@@ -216,7 +216,7 @@ def test_vec() raises:
 
 
 def test_vec_values_do_not_collide() raises:
-    var v = CounterVec["a", "b"]("v_total", "Help.", registry=None)
+    var v = CounterVec["a", "b"]("v_total", "Help.", registry=.none)
     v.labels("ab", "c").inc()
     v.labels("a", "bc").inc(2)
     v.labels("", "abc").inc(3)

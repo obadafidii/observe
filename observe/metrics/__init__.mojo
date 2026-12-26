@@ -126,7 +126,7 @@ For one behind a login, use an `https` address and `basic_auth()`, or
 ## Registries
 
 Metrics join `default_registry()`, which also exports the standard `process_*`
-metrics. Pass `registry=` to use your own `Registry`, or `registry=None` for
+metrics. Pass `registry=` to use your own `Registry`, or `registry=.none` for
 none. `Registry.expose()` returns the text format, for serving from your own
 HTTP server.
 

@@ -22,7 +22,7 @@ def _is_connection_error(error: PushError) -> Bool:
 
 
 def _path(value: String) raises -> String:
-    var pusher = Pusher("http://localhost:1", job="j", registry=None)
+    var pusher = Pusher("http://localhost:1", job="j", registry=.none)
     pusher.group_by("l", value)
     return pusher._path()
 
@@ -38,7 +38,7 @@ def test_path() raises:
 
 
 def _check_url(url: String, host: String, port: UInt16, prefix: String) raises:
-    var pusher = Pusher(url, job="j", registry=None)
+    var pusher = Pusher(url, job="j", registry=.none)
     assert_equal(pusher._endpoint._host, host)
     assert_equal(pusher._endpoint._port, port)
     assert_equal(pusher._endpoint._prefix, prefix)
@@ -62,9 +62,9 @@ def test_urls() raises:
         "http://h\r\nX: y",
     ]:
         with assert_raises(check=_is_url_error):
-            _ = Pusher(bad, job="j", registry=None)
+            _ = Pusher(bad, job="j", registry=.none)
     with assert_raises(check=_is_grouping_error):
-        _ = Pusher("http://h", job="", registry=None)
+        _ = Pusher("http://h", job="", registry=.none)
 
 
 def test_grouping() raises:
@@ -87,9 +87,9 @@ def test_grouping() raises:
 
 def test_errors() raises:
     # Any server that isn't a Pushgateway will do.
-    var server = MetricsServer(port=0, host=.localhost, registry=None)
+    var server = MetricsServer(port=0, host=.localhost, registry=.none)
     var url = String("http://localhost:", server.port())
-    var pusher = Pusher(url, job="j", registry=None)
+    var pusher = Pusher(url, job="j", registry=.none)
     var not_allowed = PushError(
         kind=.rejected, detail="Method not allowed", status=405
     )
@@ -101,7 +101,7 @@ def test_errors() raises:
     with assert_raises(check=_is_connection_error):
         pusher.push()
     with assert_raises(check=_is_connection_error):
-        Pusher("http://no-such-host.invalid", job="j", registry=None).push()
+        Pusher("http://no-such-host.invalid", job="j", registry=.none).push()
 
 
 def main() raises:

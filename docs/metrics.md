@@ -128,7 +128,7 @@ For one behind a login, use an `https` address and `basic_auth()`, or
 ## Registries
 
 Metrics join `default_registry()`, which also exports the standard `process_*`
-metrics. Pass `registry=` to use your own `Registry`, or `registry=None` for
+metrics. Pass `registry=` to use your own `Registry`, or `registry=.none` for
 none. `Registry.expose()` returns the text format, for serving from your own
 HTTP server.
 
@@ -178,7 +178,7 @@ Creates a counter at 0 and registers it.
 - `help`: What the metric measures.
 - `namespace`: A prefix for the name, such as the application.
 - `subsystem`: A second prefix, such as the component.
-- `registry`: Where to register it, or `None` for nowhere.
+- `registry`: Where to register it, or `.none` for nowhere.
 
 **Raises:** if the name is invalid or already registered.
 
@@ -248,7 +248,7 @@ Creates a gauge at 0 and registers it.
 - `help`: What the metric measures.
 - `namespace`: A prefix for the name, such as the application.
 - `subsystem`: A second prefix, such as the component.
-- `registry`: Where to register it, or `None` for nowhere.
+- `registry`: Where to register it, or `.none` for nowhere.
 
 **Raises:** if the name is invalid or already registered.
 
@@ -338,7 +338,7 @@ Creates an empty histogram and registers it.
 - `buckets`: The upper bound of each bucket, in increasing order. `+Inf` is always added.
 - `namespace`: A prefix for the name, such as the application.
 - `subsystem`: A second prefix, such as the component.
-- `registry`: Where to register it, or `None` for nowhere.
+- `registry`: Where to register it, or `.none` for nowhere.
 
 **Raises:** if the name is invalid or already registered, or the buckets don't
 increase.
@@ -412,7 +412,7 @@ Creates an empty histogram and registers it.
 - `max_buckets`: How many buckets to keep. Past this, neighbouring buckets merge, which halves the precision.
 - `namespace`: A prefix for the name, such as the application.
 - `subsystem`: A second prefix, such as the component.
-- `registry`: Where to register it, or `None` for nowhere.
+- `registry`: Where to register it, or `.none` for nowhere.
 
 **Raises:** if the name is invalid or already registered, `bucket_factor`
 isn't above 1 or `max_buckets` isn't positive.
@@ -476,7 +476,7 @@ Creates an empty summary and registers it.
 - `help`: What the metric measures.
 - `namespace`: A prefix for the name, such as the application.
 - `subsystem`: A second prefix, such as the component.
-- `registry`: Where to register it, or `None` for nowhere.
+- `registry`: Where to register it, or `.none` for nowhere.
 
 **Raises:** if the name is invalid or already registered.
 
@@ -521,7 +521,7 @@ Creates the gauge and registers it.
 - `help`: What the metric measures.
 - `namespace`: A prefix for the name, such as the application.
 - `subsystem`: A second prefix, such as the component.
-- `registry`: Where to register it, or `None` for nowhere.
+- `registry`: Where to register it, or `.none` for nowhere.
 
 **Raises:** if the name is invalid or already registered.
 
@@ -684,7 +684,7 @@ Binds the address and starts serving.
 
 - `port`: The port, or 0 to pick a free one, which `port()` returns.
 - `host`: The address to bind, which defaults to every interface.
-- `registry`: The registry to serve. `None` serves no metrics.
+- `registry`: The registry to serve. `.none` serves no metrics.
 
 **Raises:** if the address can't be bound or the thread can't start.
 

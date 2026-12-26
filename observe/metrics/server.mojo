@@ -308,7 +308,7 @@ struct MetricsServer(Movable):
         Args:
             port: The port, or 0 to pick a free one, which `port()` returns.
             host: The address to bind, which defaults to every interface.
-            registry: The registry to serve. `None` serves no metrics.
+            registry: The registry to serve. `.none` serves no metrics.
 
         Raises:
             If the address can't be bound or the thread can't start.

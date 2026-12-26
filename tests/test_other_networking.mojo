@@ -24,7 +24,7 @@ def _accept_like_flare(fd: c_int) -> c_int:
 
 
 def test_compiles_beside_another_accept() raises:
-    var server = MetricsServer(port=0, host=.localhost, registry=None)
+    var server = MetricsServer(port=0, host=.localhost, registry=.none)
     assert_equal(_accept_like_flare(-1), -1)
     server^.stop()
 

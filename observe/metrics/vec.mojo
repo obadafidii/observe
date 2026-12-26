@@ -110,7 +110,7 @@ struct MetricVec[M: Instrument, *label_names: StaticString](
             help: What the metric measures.
             namespace: A prefix for the name, such as the application.
             subsystem: A second prefix, such as the component.
-            registry: Where to register it, or `None` for nowhere.
+            registry: Where to register it, or `.none` for nowhere.
 
         Raises:
             If the name is invalid or already registered.
@@ -141,7 +141,7 @@ struct MetricVec[M: Instrument, *label_names: StaticString](
                 `+Inf` is always added.
             namespace: A prefix for the name, such as the application.
             subsystem: A second prefix, such as the component.
-            registry: Where to register it, or `None` for nowhere.
+            registry: Where to register it, or `.none` for nowhere.
 
         Raises:
             If the name is invalid or already registered, or the buckets don't
@@ -174,7 +174,7 @@ struct MetricVec[M: Instrument, *label_names: StaticString](
             max_buckets: How many buckets each child keeps.
             namespace: A prefix for the name, such as the application.
             subsystem: A second prefix, such as the component.
-            registry: Where to register it, or `None` for nowhere.
+            registry: Where to register it, or `.none` for nowhere.
 
         Raises:
             If the name is invalid or already registered, `bucket_factor`

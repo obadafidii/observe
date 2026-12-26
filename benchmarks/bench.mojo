@@ -68,12 +68,12 @@ def _record(tracer: Tracer):
 
 
 def main() raises:
-    var c = Counter("c", "Help.", registry=None)
+    var c = Counter("c", "Help.", registry=.none)
     _time("counter.inc()", rounds, lambda (i: Int) {imm} -> None: c.inc())
     _time_two_threads(c)
     keep(c.value())
 
-    var h = Histogram("h", "Help.", registry=None)
+    var h = Histogram("h", "Help.", registry=.none)
     _time(
         "histogram.observe(), 11 buckets",
         rounds,
@@ -81,7 +81,7 @@ def main() raises:
     )
     keep(h.sum())
 
-    var n = NativeHistogram("n", "Help.", registry=None)
+    var n = NativeHistogram("n", "Help.", registry=.none)
     _time(
         "native_histogram.observe()",
         rounds,
@@ -89,7 +89,7 @@ def main() raises:
     )
     keep(n.sum())
 
-    var v = CounterVec["method", "status"]("v", "Help.", registry=None)
+    var v = CounterVec["method", "status"]("v", "Help.", registry=.none)
     _time(
         'vec.labels("GET", 200).inc()',
         rounds // 10,
