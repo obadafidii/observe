@@ -57,8 +57,23 @@ enum LogLevel(Equatable, ImplicitlyCopyable, Writable):
                 return 3
 
     def _severity(self) -> Int:
-        """Returns the number that OTLP uses."""
-        return 5 + 4 * self._rank()
+        """Returns the number that OTLP uses.
+
+        OpenTelemetry gives each level four numbers, and asks for the lowest
+        one when a logger doesn't tell finer levels apart:
+
+        - https://opentelemetry.io/docs/specs/otel/logs/data-model/#field-severitynumber
+        - https://opentelemetry.io/docs/specs/otel/logs/data-model/#mapping-of-severitynumber
+        """
+        match self:
+            case .debug:
+                return 5
+            case .info:
+                return 9
+            case .warning:
+                return 13
+            case .error:
+                return 17
 
 
 enum LogStream(Equatable, ImplicitlyCopyable):
