@@ -1,8 +1,9 @@
 """Socket timeouts and host name lookup, which `std.net` doesn't have yet, and
 an `accept()` that works beside other network libraries."""
 
+import libc
 from std.experimental.net.blocking import TCPListener, TCPStream
-from std.ffi import OwnedDLHandle, c_int, external_call
+from std.ffi import OwnedDLHandle, c_int
 from std.io import FileDescriptor, IOError, RawFileDescriptor
 from std.memory import Pointer
 from std.net import Ipv4Addr, Ipv6Addr, SocketAddr
@@ -31,8 +32,8 @@ struct _Timeout[linux: c_int, macos: c_int](SettableSocketOption):
         else:
             CompilationTarget.unsupported_target_error[operation="timeouts"]()
         # SAFETY: `socket` stays open for the call, because it's borrowed.
-        var status = external_call["setsockopt", c_int](
-            socket.unsafe_fd(), level, name, Pointer(to=timeval), c_int(16)
+        var status = libc.setsockopt(
+            socket.unsafe_fd(), level, name, Pointer(to=timeval), 16
         )
         if status != 0:
             raise IOError.last_os_error("setsockopt")
@@ -68,21 +69,21 @@ def accept(listener: TCPListener) raises -> TCPStream:
     Mojo then refuses to compile it. Looking the function up while the program
     runs declares nothing.
     """
-    var libc = OwnedDLHandle()
+    var process = OwnedDLHandle()
     var fd = listener._socket.unsafe_fd()
     var client: c_int
     # Null pointers, since nobody needs the client's address. Programs that
     # this one starts mustn't inherit the socket, hence the flags.
     comptime if CompilationTarget.is_linux():
         comptime close_on_exec = c_int(0x80000)  # SOCK_CLOEXEC
-        client = libc.get_function[c_int]("accept4")(
+        client = process.get_function[c_int]("accept4")(
             fd, Int(0), Int(0), close_on_exec
         )
     elif CompilationTarget.is_macos():
-        client = libc.get_function[c_int]("accept")(fd, Int(0), Int(0))
+        client = process.get_function[c_int]("accept")(fd, Int(0), Int(0))
         if client >= 0:
             comptime set_close_on_exec = 0x20006601  # FIOCLEX
-            _ = libc.get_function[c_int]("ioctl")(client, set_close_on_exec)
+            _ = process.get_function[c_int]("ioctl")(client, set_close_on_exec)
     else:
         CompilationTarget.unsupported_target_error[operation="accept"]()
     if client < 0:
@@ -134,8 +135,8 @@ def resolve(var host: String, port: UInt16) -> List[SocketAddr]:
     hints[2] = 1  # SOCK_STREAM
     var first = 0
     var out = List[SocketAddr]()
-    var error = external_call["getaddrinfo", c_int](
-        host.as_c_string_span(), Int(0), Pointer(to=hints), Pointer(to=first)
+    var error = libc.getaddrinfo(
+        host.as_c_string_span(), Pointer(to=hints), Pointer(to=first)
     )
     if error != 0:
         return out^
@@ -154,5 +155,7 @@ def resolve(var host: String, port: UInt16) -> List[SocketAddr]:
             var ip = Ipv6Addr(octets=_read_octets[16](address + 8))
             out.append(SocketAddr(.v6(ip), port))
         entry = _read[Int](entry + 40)
-    external_call["freeaddrinfo", NoneType](first)
+    libc.freeaddrinfo(
+        MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=first)
+    )
     return out^

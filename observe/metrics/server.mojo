@@ -1,9 +1,10 @@
 """Serves metrics over HTTP."""
 
+import libc
 from std.atomic import Atomic
 from std.experimental.net.blocking import TCPListener, TCPStream
 from std.experimental.sync import Mutex
-from std.ffi import ErrNo, c_int, external_call
+from std.ffi import ErrNo
 from std.io import IOError
 from std.memory import ArcPointer, OwnedPointer, Pointer
 from std.net import Ipv4Addr, SocketAddrV4
@@ -52,17 +53,17 @@ struct _ServerState(Movable):
         Atomic[UInt32].store(Pointer(to=self._stopping), UInt32(1))
 
 
-comptime _Raw = Pointer[NoneType, MutUntrackedOrigin]
 comptime _StatePtr = ArcPointer[_ServerState]
 
 
-def _thread_main(raw: _Raw) abi("C") -> Optional[_Raw]:
+def _thread_main(raw: libc.ThreadArg) -> libc.ThreadArg:
     # SAFETY: `MetricsServer` leaked this reference for the thread to own.
     var state = _StatePtr(
         unsafe_from_raw_pointer=raw.unsafe_bitcast[_StatePtr._inner_type]()
     )
     _serve(state)
-    return None
+    # Nobody reads what the thread returns.
+    return raw
 
 
 struct _Connection(Movable):
@@ -89,11 +90,13 @@ struct _Connection(Movable):
         self.state[].add_connections(-1)
 
 
-def _connection_main(raw: _Raw) abi("C") -> Optional[_Raw]:
+def _connection_main(raw: libc.ThreadArg) -> libc.ThreadArg:
     # SAFETY: `_answer_on_thread` leaked this connection for the thread to own.
-    var connection = OwnedPointer[_Connection](unsafe_from_opaque_pointer=raw)
+    var connection = OwnedPointer[_Connection](
+        unsafe_from_opaque_pointer=raw.unsafe_bitcast[NoneType]()
+    )
     connection[].answer()
-    return None
+    return raw
 
 
 def _answer_on_thread(var connection: _Connection):
@@ -103,15 +106,13 @@ def _answer_on_thread(var connection: _Connection):
         OwnedPointer(connection^)
         .unsafe_take_allocation()
         .unsafe_leak()
-        .unsafe_bitcast[NoneType]()
+        .unsafe_bitcast[UInt8]()
     )
-    var thread = 0
+    var thread: libc.pthread_t = 0
     # SAFETY: The thread owns the connection, and drops it when it returns.
-    var error = external_call["pthread_create", c_int](
-        Pointer(to=thread), Int(0), _connection_main, raw
-    )
+    var error = libc.pthread_create(Pointer(to=thread), _connection_main, raw)
     if error == 0:
-        _ = external_call["pthread_detach", c_int](thread)
+        _ = libc.pthread_detach(thread)
     else:
         # The system has no threads left, so do it here.
         _ = _connection_main(raw)
@@ -292,7 +293,7 @@ struct MetricsServer(Movable):
     """
 
     var _state: _StatePtr
-    var _thread: Int
+    var _thread: libc.pthread_t
     var _port: UInt16
     var _host: Ipv4Addr
 
@@ -317,16 +318,14 @@ struct MetricsServer(Movable):
         self._host = host
         self._port = listener.local_addr().port()
         self._state = _StatePtr(_ServerState(listener^, registry.resolve()))
-        var thread = 0
+        var thread: libc.pthread_t = 0
         # SAFETY: The thread owns this reference, and drops it when it returns.
         var for_thread = self._state
         var raw = (
             for_thread
-            ^.unsafe_take_allocation().unsafe_leak().unsafe_bitcast[NoneType]()
+            ^.unsafe_take_allocation().unsafe_leak().unsafe_bitcast[UInt8]()
         )
-        var error = external_call["pthread_create", c_int](
-            Pointer(to=thread), Int(0), _thread_main, raw
-        )
+        var error = libc.pthread_create(Pointer(to=thread), _thread_main, raw)
         self._thread = thread
         if error != 0:
             # SAFETY: No thread started, so the reference is still unowned.
@@ -347,7 +346,7 @@ struct MetricsServer(Movable):
 
     def wait(deinit self):
         """Blocks until the process exits."""
-        _ = external_call["pthread_join", c_int](self._thread, Int(0))
+        _ = libc.pthread_join(self._thread)
 
     def stop(deinit self):
         """Stops the server, and waits for requests in progress to end."""
@@ -361,10 +360,10 @@ struct MetricsServer(Movable):
             _ = TCPStream(connect=.v4(SocketAddrV4(host, self._port)))
         except:
             pass
-        _ = external_call["pthread_join", c_int](self._thread, Int(0))
+        _ = libc.pthread_join(self._thread)
         while self._state[].connection_count() > 0:
             sleep(0.001)
 
     def __deinit__(deinit self):
         """Leaves the server running."""
-        _ = external_call["pthread_detach", c_int](self._thread)
+        _ = libc.pthread_detach(self._thread)
