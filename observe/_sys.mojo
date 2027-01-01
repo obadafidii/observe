@@ -1,6 +1,7 @@
 """Bindings to the few libc functions this library needs."""
 
-from std.ffi import c_int, c_ssize_t, external_call
+import libc
+from std.ffi import c_int
 from std.memory import Pointer
 from std.os import abort
 from std.sys import CompilationTarget
@@ -11,7 +12,7 @@ def unix_clock() -> Tuple[Int, Int]:
     """Returns the current Unix time in seconds, and the nanoseconds past it."""
     # struct timespec: two 64-bit fields on 64-bit Linux and macOS.
     var ts: Array[Int64, 2] = [0, 0]
-    _ = external_call["clock_gettime", c_int](c_int(0), Pointer(to=ts))
+    _ = libc.clock_gettime(0, Pointer(to=ts))
     return Int(ts[0]), Int(ts[1])
 
 
@@ -29,7 +30,7 @@ def random_words[count: Int]() -> Array[UInt64, count]:
     comptime assert count * 8 <= 256, "getentropy gives at most 256 bytes"
     var words = Array[UInt64, count](fill=0)
     # SAFETY: `words` has room for the `count * 8` bytes that this writes.
-    if external_call["getentropy", c_int](Pointer(to=words), count * 8) != 0:
+    if libc.getentropy(Pointer(to=words), UInt(count * 8)) != 0:
         abort("observe: the system has no random numbers")
     return words^
 
@@ -40,9 +41,7 @@ def write_fully(fd: c_int, bytes: Span[Byte, _]) -> Bool:
     while done < len(bytes):
         var rest = bytes[done : len(bytes)]
         # SAFETY: `bytes` is borrowed, so it stays valid for the call.
-        var written = external_call["write", c_ssize_t](
-            fd, rest.unsafe_ptr(), len(rest)
-        )
+        var written = libc.write(fd, rest.unsafe_ptr(), UInt(len(rest)))
         if written > 0:
             done += Int(written)
         elif written == 0 or get_errno() != ErrNo.EINTR:
@@ -56,7 +55,7 @@ def cpu_seconds() -> Optional[Float64]:
     # microseconds are 32 bits on macOS and 64 on Linux, but always fit in the
     # low 32 of a little-endian word.
     var usage = Array[Int64, 32](fill=0)
-    if external_call["getrusage", c_int](c_int(0), Pointer(to=usage)) != 0:
+    if libc.getrusage(0, Pointer(to=usage)) != 0:
         return None
     var micros = (usage[1] & 0xFFFFFFFF) + (usage[3] & 0xFFFFFFFF)
     return Float64(usage[0] + usage[2]) + Float64(micros) / 1e6
@@ -72,7 +71,7 @@ def max_open_files() -> Optional[Float64]:
         resource = 8
     else:
         CompilationTarget.unsupported_target_error[operation="getrlimit"]()
-    if external_call["getrlimit", c_int](resource, Pointer(to=limit)) != 0:
+    if libc.getrlimit(resource, Pointer(to=limit)) != 0:
         return None
     if limit[0] >= UInt64(1) << 62:  # RLIM_INFINITY
         return None
@@ -86,10 +85,10 @@ def _macos_process_info(flavor: Int, buffer: MutSpan[UInt64, _]) -> Int:
         CompilationTarget.unsupported_target_error[operation="proc_pidinfo"]()
     # SAFETY: The size is that of `buffer`, which is borrowed for the call.
     return Int(
-        external_call["proc_pidinfo", c_int](
-            external_call["getpid", c_int](),
+        libc.proc_pidinfo(
+            libc.getpid(),
             c_int(flavor),
-            UInt64(0),
+            0,
             buffer.unsafe_ptr(),
             c_int(len(buffer) * 8),
         )
@@ -132,4 +131,4 @@ def macos_open_files() -> Optional[Float64]:
 
 
 def linux_sysconf(name: Int) -> Int:
-    return external_call["sysconf", Int](c_int(name))
+    return Int(libc.sysconf(c_int(name)))

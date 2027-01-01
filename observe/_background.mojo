@@ -4,8 +4,9 @@ This uses POSIX threads:
 https://pubs.opengroup.org/onlinepubs/9799919799/functions/pthread_create.html
 """
 
+import libc
 from std.atomic import Atomic
-from std.ffi import ErrNo, c_int, external_call
+from std.ffi import ErrNo
 from std.io import IOError
 from std.memory import ArcPointer, OwnedPointer, Pointer
 from std.time import perf_counter_ns, sleep
@@ -13,7 +14,6 @@ from std.time import perf_counter_ns, sleep
 from .errors import OtlpError
 
 comptime _longest_stop_ns = 1_000_000_000
-comptime _Raw = Pointer[NoneType, MutUntrackedOrigin]
 
 
 struct Shared[State: Movable & Deinitable](Movable):
@@ -56,7 +56,7 @@ struct BackgroundThread[State: Movable & Deinitable](Movable):
     """
 
     var _shared: ArcPointer[Shared[Self.State]]
-    var _id: Int
+    var _id: libc.pthread_t
 
     def __init__(
         out self,
@@ -70,14 +70,16 @@ struct BackgroundThread[State: Movable & Deinitable](Movable):
             OwnedPointer(_Start(run, shared))
             .unsafe_take_allocation()
             .unsafe_leak()
-            .unsafe_bitcast[NoneType]()
+            .unsafe_bitcast[UInt8]()
         )
-        var error = external_call["pthread_create", c_int](
-            Pointer(to=self._id), Int(0), _main[Self.State], raw
+        var error = libc.pthread_create(
+            Pointer(to=self._id), _main[Self.State], raw
         )
         if error != 0:
             # SAFETY: No thread started, so nothing else owns this.
-            _ = OwnedPointer[_Start[Self.State]](unsafe_from_opaque_pointer=raw)
+            _ = OwnedPointer[_Start[Self.State]](
+                unsafe_from_opaque_pointer=raw.unsafe_bitcast[NoneType]()
+            )
             var reason = IOError(
                 errno=ErrNo(Int(error)), operation="pthread_create"
             )
@@ -89,17 +91,20 @@ struct BackgroundThread[State: Movable & Deinitable](Movable):
         while Atomic[UInt32].load(Pointer(to=self._shared[]._is_done)) == 0:
             if perf_counter_ns() > deadline:
                 # The server doesn't answer. Leave the thread to it.
-                _ = external_call["pthread_detach", c_int](self._id)
+                _ = libc.pthread_detach(self._id)
                 return
             sleep(0.001)
-        _ = external_call["pthread_join", c_int](self._id, Int(0))
+        _ = libc.pthread_join(self._id)
 
 
-def _main[State: Movable & Deinitable](raw: _Raw) abi("C") -> Optional[_Raw]:
+def _main[State: Movable & Deinitable](raw: libc.ThreadArg) -> libc.ThreadArg:
     """The thread's first function, which C calls."""
     # SAFETY: `BackgroundThread` leaked this for the thread to own.
-    var start = OwnedPointer[_Start[State]](unsafe_from_opaque_pointer=raw)
+    var start = OwnedPointer[_Start[State]](
+        unsafe_from_opaque_pointer=raw.unsafe_bitcast[NoneType]()
+    )
     var shared = start[].shared
     start[].run(shared)
     Atomic[UInt32].store(Pointer(to=shared[]._is_done), UInt32(1))
-    return None
+    # Nobody reads what the thread returns.
+    return raw
